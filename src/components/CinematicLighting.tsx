@@ -25,37 +25,37 @@ export const Backdrop: React.FC<{ warmth?: number; glowY?: number; grainSeed?: n
   </AbsoluteFill>
 );
 
-/** Volumetric spot cones from above. `intensity` 0..1. */
+/** Volumetric spot cones from above (SVG Gaussian blur so edges never clip sharply). `intensity` 0..1. */
 export const LightCones: React.FC<{ intensity: number; spread?: number; color?: string; tilt?: number }> = ({
   intensity,
-  spread = 520,
+  spread = 560,
   color = C.gold,
   tilt = 14,
 }) => {
   if (intensity <= 0.001) return null;
-  const cone = (x: number, rot: number, key: string) => (
-    <div
-      key={key}
-      style={{
-        position: "absolute",
-        left: x - spread / 2,
-        top: -60,
-        width: spread,
-        height: 1300,
-        transformOrigin: "50% 0%",
-        transform: `rotate(${rot}deg)`,
-        background: `linear-gradient(180deg, ${color} 0%, rgba(255,200,110,0.22) 35%, rgba(255,200,110,0) 85%)`,
-        clipPath: "polygon(46% 0, 54% 0, 100% 100%, 0 100%)",
-        opacity: intensity * 0.5,
-        mixBlendMode: "screen",
-        filter: "blur(14px)",
-      }}
-    />
+  const cone = (cx: number, rot: number, key: string) => (
+    <g key={key} transform={`translate(${cx} -80) rotate(${rot})`}>
+      <polygon points={`-28,0 28,0 ${spread / 2},1320 ${-spread / 2},1320`} fill="url(#coneGrad)" />
+    </g>
   );
   return (
-    <AbsoluteFill style={{ pointerEvents: "none" }}>
-      {cone(560, tilt, "l")}
-      {cone(1360, -tilt, "r")}
+    <AbsoluteFill style={{ pointerEvents: "none", mixBlendMode: "screen", opacity: intensity * 0.32 }}>
+      <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
+        <defs>
+          <linearGradient id="coneGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor={color} stopOpacity="0.85" />
+            <stop offset="0.4" stopColor={color} stopOpacity="0.22" />
+            <stop offset="0.88" stopColor={color} stopOpacity="0" />
+          </linearGradient>
+          <filter id="coneBlur" x="-30%" y="-10%" width="160%" height="120%">
+            <feGaussianBlur stdDeviation="38" />
+          </filter>
+        </defs>
+        <g filter="url(#coneBlur)">
+          {cone(560, tilt, "l")}
+          {cone(1360, -tilt, "r")}
+        </g>
+      </svg>
     </AbsoluteFill>
   );
 };

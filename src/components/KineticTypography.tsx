@@ -12,14 +12,31 @@ type Props = {
   /** 0..1 light-sweep position across the whole line (outside range = off) */
   sweep?: number;
   sweepStrength?: number;
+  /** metallic tone of the extruded glyphs */
+  tone?: "gold" | "silver";
   /** extrusion depth in px */
   depth?: number;
 };
 
+const TONES = {
+  gold: {
+    base: C.goldDeep,
+    edge: "#3d2808",
+    face: `linear-gradient(172deg, ${C.goldHi} 0%, #f3cf72 22%, ${C.goldMid} 48%, #8f6416 64%, #e8bd5a 84%, ${C.goldHi} 100%)`,
+    glow: "rgba(224,176,74,",
+  },
+  silver: {
+    base: C.silverDeep,
+    edge: "#1e222b",
+    face: `linear-gradient(172deg, ${C.silverHi} 0%, #eef1f6 24%, ${C.silver} 50%, #7d8694 66%, #d4dae3 85%, ${C.silverHi} 100%)`,
+    glow: "rgba(220,225,234,",
+  },
+} as const;
+
 /**
  * Metallic dimensional Ethiopic type. Each glyph (an Ethiopic syllable is a single
  * code point, so splitting by character is safe) enters with masked, perspective motion.
- * Face = gradient gold; back layer = extrusion; third layer = light sweep.
+ * Face = gradient gold or brushed silver; back layer = extrusion; third layer = light sweep.
  */
 export const KineticTypography: React.FC<Props> = ({
   text,
@@ -31,11 +48,13 @@ export const KineticTypography: React.FC<Props> = ({
   letterSpacing = 0,
   sweep = -1,
   sweepStrength = 0.9,
+  tone = "gold",
   depth = 12,
 }) => {
+  const palette = TONES[tone];
   const chars = Array.from(text);
   const n = chars.length;
-  const extrude = Array.from({ length: depth }, (_, i) => `0 ${i + 1}px 0 ${i < depth * 0.5 ? C.goldDeep : "#3d2808"}`).join(", ");
+  const extrude = Array.from({ length: depth }, (_, i) => `0 ${i + 1}px 0 ${i < depth * 0.5 ? palette.base : palette.edge}`).join(", ");
   return (
     <div style={{ display: "flex", justifyContent: "center", perspective: 1400, fontFamily: FONT, fontWeight: weight, fontSize, lineHeight: 1.08 }}>
       {chars.map((ch, i) => {
@@ -50,9 +69,9 @@ export const KineticTypography: React.FC<Props> = ({
               position: "relative",
               display: "inline-block",
               opacity: p,
-              transform: `translateY(${(1 - p) * 110}px) scale(${1 + (1 - p) * 0.4}) rotateX(${(1 - p) * -75}deg)`,
+              transform: `translateY(${(1 - p) * 90}px) scale(${1 + (1 - p) * 0.28}) rotateX(${(1 - p) * -65}deg)`,
               transformOrigin: "50% 100%",
-              filter: p < 1 ? `blur(${(1 - p) * 14}px)` : undefined,
+              filter: p < 1 ? `blur(${(1 - p) * 10}px)` : undefined,
               clipPath: `inset(-40px -40px ${-60 + (1 - p) * 140}px -40px)`,
             }}
           >
@@ -60,20 +79,20 @@ export const KineticTypography: React.FC<Props> = ({
             <span
               style={{
                 ...common,
-                color: C.goldDeep,
-                textShadow: `${extrude}, 0 ${depth + 14}px 30px rgba(0,0,0,0.85), 0 0 60px rgba(224,176,74,${0.35 * p})`,
+                color: palette.base,
+                textShadow: `${extrude}, 0 ${depth + 14}px 28px rgba(0,0,0,0.88), 0 0 48px ${palette.glow}${0.28 * p})`,
               }}
             >
               {ch}
             </span>
-            {/* gold face */}
+            {/* metallic face */}
             <span
               style={{
                 ...common,
                 position: "absolute",
                 left: 0,
                 top: 0,
-                backgroundImage: `linear-gradient(172deg, ${C.goldHi} 0%, #f3cf72 22%, ${C.goldMid} 48%, #8f6416 62%, #e8bd5a 82%, ${C.goldHi} 100%)`,
+                backgroundImage: palette.face,
                 WebkitBackgroundClip: "text",
                 backgroundClip: "text",
                 WebkitTextFillColor: "transparent",

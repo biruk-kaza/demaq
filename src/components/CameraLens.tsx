@@ -39,10 +39,10 @@ export const CameraLens: React.FC<Props> = ({ size, aperture, reflection, ringRo
       y1={-452}
       x2={0}
       y2={i % 6 === 0 ? -418 : -432}
-      stroke={i % 6 === 0 ? C.gold : "#6b5a36"}
-      strokeWidth={i % 6 === 0 ? 4 : 2}
+      stroke={i % 18 === 0 ? C.goldHi : i % 6 === 0 ? C.silver : "#5a606c"}
+      strokeWidth={i % 6 === 0 ? 3.5 : 1.8}
       transform={`rotate(${i * 5})`}
-      opacity={0.9}
+      opacity={i % 6 === 0 ? 0.92 : 0.72}
     />
   ));
   const refX = -300 + reflection * 600;
@@ -67,6 +67,11 @@ export const CameraLens: React.FC<Props> = ({ size, aperture, reflection, ringRo
           <stop offset="0" stopColor={C.goldHi} />
           <stop offset="0.5" stopColor={C.goldMid} />
           <stop offset="1" stopColor={C.goldDeep} />
+        </linearGradient>
+        <linearGradient id="steelRing" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#8d94a0" />
+          <stop offset="0.5" stopColor="#3c404a" />
+          <stop offset="1" stopColor="#1b1d22" />
         </linearGradient>
         <linearGradient id="streak" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#fff" stopOpacity="0" />
@@ -101,12 +106,12 @@ export const CameraLens: React.FC<Props> = ({ size, aperture, reflection, ringRo
       <circle r={490} fill="url(#barrel)" />
       <circle r={486} fill="none" stroke="#3b3b43" strokeWidth={3} />
       <g transform={`rotate(${ringRotate})`}>{ticks}</g>
-      <circle r={398} fill="none" stroke="url(#goldRing)" strokeWidth={9} />
+      <circle r={398} fill="none" stroke="url(#steelRing)" strokeWidth={7} />
       <circle r={372} fill="none" stroke="#000" strokeWidth={14} />
       <circle r={350} fill="none" stroke="#2c2c33" strokeWidth={3} />
-      <circle r={300} fill="none" stroke="url(#goldRing)" strokeWidth={3} opacity={0.7} />
+      <circle r={300} fill="none" stroke="url(#steelRing)" strokeWidth={2.5} opacity={0.65} />
       <circle r={262} fill="#000" />
-      <circle r={246} fill="none" stroke="url(#goldRing)" strokeWidth={5} />
+      <circle r={246} fill="none" stroke="url(#goldRing)" strokeWidth={4} />
 
       <circle r={238} fill="url(#glass)" />
       <g clipPath="url(#glassClip)">
