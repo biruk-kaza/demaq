@@ -15,18 +15,18 @@ export const DemaqIntro: React.FC = () => {
   useEthiopicFonts();
   return (
     <AbsoluteFill style={{ background: C.black }}>
-      {/* Scene 3 sits beneath Scene 2's foreground diagonal clapperboard wipe */}
+      {/* Scene 3 sits beneath Scene 2's soft-feathered foreground clapperboard whip wipe */}
       <Sequence from={PHASE.podcast.from} durationInFrames={PHASE.podcast.dur} name="Scene 3: The Podcast Atmosphere">
         <PodcastAtmosphere />
       </Sequence>
-      {/* Scene 2 sits beneath Scene 1 so dilating iris portal opens directly into the cinema set */}
+      {/* Scene 2 sits beneath Scene 1 so optical iris portal opens straight into cinema production */}
       <Sequence from={PHASE.montage.from} durationInFrames={PHASE.montage.dur} name="Scene 2: The World of Entertainment">
         <EntertainmentMontage />
       </Sequence>
       <Sequence from={PHASE.hook.from} durationInFrames={PHASE.hook.dur} name="Scene 1: The Cinematic Hook">
         <OpeningHook />
       </Sequence>
-      {/* Scene 4 dissolves smoothly over optical chiaroscuro tail of Scene 3 and compresses directly into Scene 5 */}
+      {/* Scene 4 bridges Scene 3 studio depth into optical anticipation and dissolves cleanly under Scene 5's 10-frame emergence */}
       <Sequence from={PHASE.anticipation.from} durationInFrames={PHASE.anticipation.dur} name="Scene 4: The Brand Anticipation">
         <BrandAnticipation />
       </Sequence>

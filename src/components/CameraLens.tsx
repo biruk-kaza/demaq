@@ -11,13 +11,13 @@ type Props = {
   ringRotate?: number;
   /** extra glow 0..1 (lens flare intensity) */
   flare?: number;
-  /** 0..1 transparency of the central glass aperture portal (used during transition into Scene 2) */
+  /** 0..1 transparency of the central glass aperture portal (used during push through lens) */
   portalOpen?: number;
 };
 
 const BLADES = 9;
 
-/** Cinema prime lens, front-on, dead center, warm obsidian-gold-crimson studio optics (zero cold blue). */
+/** Cinema prime lens, front-on, dead center, warm obsidian-gold-crimson studio optics. */
 export const CameraLens: React.FC<Props> = ({
   size,
   aperture,
@@ -26,7 +26,6 @@ export const CameraLens: React.FC<Props> = ({
   flare = 0,
   portalOpen = 0,
 }) => {
-  // Clamp inner iris blade edge smoothly from r=54 (stopped down) to r=238 (fully recessed)
   const clampedAp = Math.max(0, Math.min(1.12, aperture));
   const irisR = 54 + clampedAp * 165;
   const blades = Array.from({ length: BLADES }, (_, i) => {
@@ -71,7 +70,7 @@ export const CameraLens: React.FC<Props> = ({
           <stop offset="1" stopColor="#050506" />
         </radialGradient>
         <radialGradient id="glass" cx="50%" cy="50%" r="65%">
-          <stop offset="0" stopColor="#18130e" />
+          <stop offset="0" stopColor="#17120e" />
           <stop offset="0.52" stopColor="#090707" />
           <stop offset="1" stopColor="#020203" />
         </radialGradient>
@@ -91,12 +90,12 @@ export const CameraLens: React.FC<Props> = ({
         </linearGradient>
         <linearGradient id="streak" x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor="#fff" stopOpacity="0" />
-          <stop offset="0.5" stopColor="#fff4d4" stopOpacity="0.58" />
+          <stop offset="0.5" stopColor="#fff4d4" stopOpacity="0.54" />
           <stop offset="1" stopColor="#fff" stopOpacity="0" />
         </linearGradient>
         <radialGradient id="flare" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor={C.goldHi} stopOpacity="0.48" />
-          <stop offset="0.38" stopColor={C.amber} stopOpacity="0.14" />
+          <stop offset="0" stopColor={C.goldHi} stopOpacity="0.44" />
+          <stop offset="0.38" stopColor={C.amber} stopOpacity="0.12" />
           <stop offset="1" stopColor={C.amber} stopOpacity="0" />
         </radialGradient>
         <radialGradient id="coatAmber" cx="50%" cy="50%" r="50%">
@@ -117,14 +116,12 @@ export const CameraLens: React.FC<Props> = ({
         <clipPath id="glassClip">
           <circle r={238} />
         </clipPath>
-        {/* Annular cutout keeps the outer machined barrel solid while letting the glass core turn crystal clear */}
         <mask id="barrelHoleMask">
           <rect x={-520} y={-520} width={1040} height={1040} fill="white" />
           <circle cx={0} cy={0} r={236} fill="black" />
         </mask>
       </defs>
 
-      {/* Outer machined barrel & focus markings */}
       <g mask={portalOpen > 0.01 ? "url(#barrelHoleMask)" : undefined}>
         <circle r={490} fill="url(#barrel)" />
         <circle r={486} fill="none" stroke="#3d3b41" strokeWidth={3} />
@@ -136,7 +133,6 @@ export const CameraLens: React.FC<Props> = ({
         <circle r={262} fill="#050506" />
       </g>
 
-      {/* Central glass element & iris blades — fades cleanly open as portalOpen approaches 1 */}
       {glassOpacity > 0.005 && (
         <g opacity={glassOpacity}>
           <circle r={238} fill="url(#glass)" />
@@ -160,7 +156,6 @@ export const CameraLens: React.FC<Props> = ({
         </g>
       )}
 
-      {/* Gold brass filter ring stays illuminated around the aperture portal as it clears viewport */}
       <circle r={244} fill="none" stroke="url(#goldRing)" strokeWidth={4.5} />
       <circle r={238} fill="none" stroke="#000" strokeWidth={5} opacity={0.55 * glassOpacity} />
       {flare > 0 && <circle r={520} fill="url(#flare)" opacity={flare * glassOpacity} />}

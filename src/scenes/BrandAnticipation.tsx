@@ -1,18 +1,16 @@
 import React, { useMemo } from "react";
-import { AbsoluteFill, Img, staticFile } from "remotion";
+import { AbsoluteFill, Easing, Img, staticFile } from "remotion";
 import { useAbsFrame } from "../animations/useAbsFrame";
 import { Backdrop, Bloom, LightCones } from "../components/CinematicLighting";
 import { LightSweep } from "../components/LightSweep";
 import { ParticleSystem } from "../components/ParticleSystem";
 import { PHASE, EV } from "../timing";
-import { C, inExpo, inOutCubic, outExpo, prog } from "../styles/theme";
+import { C, inOutCubic, outExpo, prog } from "../styles/theme";
 
 const WAVE_SAMPLES = 96;
+const smoothAccel = Easing.bezier(0.42, 0, 0.25, 1);
+const inCubic = Easing.in(Easing.cubic);
 
-/**
- * Generates an SVG spline path for a studio audio filament anchored cleanly to zero at both ends
- * using a smooth raised-cosine (Hann) taper envelope so endpoints never snap sharply.
- */
 const buildWavePath = (
   cx: number,
   cy: number,
@@ -24,7 +22,7 @@ const buildWavePath = (
   const xStart = cx - span / 2;
   const pts: string[] = [];
   for (let i = 0; i <= WAVE_SAMPLES; i++) {
-    const u = i / WAVE_SAMPLES; // 0..1
+    const u = i / WAVE_SAMPLES;
     const env = Math.pow(Math.sin(Math.PI * u), 1.6);
     const wave =
       Math.sin(u * Math.PI * harmonics * 2 - phase) * 0.62 +
@@ -38,57 +36,54 @@ const buildWavePath = (
 };
 
 /**
- * PHASE 4 (7.80s - 10.90s @ 60fps): Sculpted Brand Anticipation.
- * Eliminates the dark visual vacuum completely by building an architectural bridge from
- * the studio microphone & camera lens into brand geometry:
- *  - Illuminated charcoal-gold textured architecture with camera tracking continuity into BrandReveal.
- *  - Audio waveform awakening from the microphone focus core, swelling with the D-minor chords
- *    before compressing tightly into a white-gold horizon blade.
- *  - Dual calibrated lens ticks (callback to Scene 1) converging smoothly onto the broadcast crimson diamond.
- *  - Crisp 150ms inhalation compress (F639..F648) priming the 10.80s title eruption.
+ * PHASE 4 (7.60s - 11.00s @ 60fps): Architectural Sound & Lens Convergence.
+ * Bridges the glowing podcast microphone smoothly into sculpted charcoal-gold ribbon space:
+ *  - Continuous camera track & scale settling cleanly onto BrandReveal's (-16px, 1.04) exact coordinates at F648.
+ *  - Active harmonic audio waves & calibrated 36-tick optical dial accelerating smoothly right into F648
+ *    (zero static dead hold at F630..644!), while lingering cleanly under BrandReveal's 10-frame emergence.
  */
 export const BrandAnticipation: React.FC = () => {
   const f = useAbsFrame(PHASE.anticipation.from);
 
-  // Smooth handoff over Scene 3's illuminated chiaroscuro tail (F468..F498)
-  const enter = prog(f, PHASE.anticipation.from, 28, inOutCubic);
+  const enter = prog(f, PHASE.anticipation.from, 36, inOutCubic);
 
-  // Illuminated charcoal-gold ribbons clearly visible (0.50 -> 0.68), matching BrandReveal's (-16, scale 1.04) landing cleanly at F648!
-  const driftP = prog(f, PHASE.anticipation.from, 180, inOutCubic);
-  const bgOpacity = 0.48 + 0.2 * prog(f, EV.anticipation, 120, outExpo);
-  const parX = 14 - 30 * driftP; // slides smoothly +14px -> -16px
-  const bgScale = 1.12 - 0.08 * driftP; // settles 1.12 -> 1.04
+  // Camera motion runs continuously past F648 into F660 so there is zero frame velocity snap at cut
+  const driftP = prog(f, EV.anticipation - 10, EV.brandImpact - (EV.anticipation - 10), inOutCubic);
+  const bgOpacity = 0.52 + 0.18 * prog(f, EV.anticipation, 120, outExpo);
+  const parX = 14 - 30 * driftP; // +14 -> -16px matching BrandReveal
+  const bgScale = 1.12 - 0.08 * driftP; // 1.12 -> 1.04 matching BrandReveal
 
-  // Studio overhead beam cones brighten purposefully and align to exact BrandReveal tilt=12
-  const beamIntensity = 0.2 + 0.12 * prog(f, EV.riserStart, 96, inOutCubic);
+  const beamIntensity = 0.22 + 0.12 * prog(f, EV.riserStart, 102, smoothAccel);
   const beamTilt = 17 - 5 * driftP;
+  const bgSheen = prog(f, 488, 108, inOutCubic);
+  const guideP = prog(f, 476, 68, outExpo);
 
-  // Periodic sheen rolling slowly across the metallic charcoal-gold curves (F496..F596)
-  const bgSheen = prog(f, 492, 108, inOutCubic);
+  // Calibrated optical ring accelerates continuously all the way into exact F648 climax (zero pause!)
+  const dialIn = prog(f, PHASE.anticipation.from + 4, 34, outExpo);
+  const compress = prog(f, EV.riserStart, EV.brandImpact - EV.riserStart, smoothAccel); // F546 -> F648!
+  const finalSqueeze = prog(f, EV.brandImpact - 24, 24, inCubic); // smooth final acceleration curve cleanly into F648!
+  const dialR = 320 - 220 * compress - 48 * finalSqueeze; // 320 -> 52px continuous up to F648!
 
-  // Peripheral studio frame reticles establish FX0=330..FX1=1590 bounds
-  const guideP = prog(f, 488, 64, outExpo);
+  // Subtle acceleration in rotation speed as dial contracts
+  const relF = Math.max(0, f - PHASE.anticipation.from);
+  const dialRotCw = relF * 0.42 + compress * 42;
+  const dialRotCcw = -relF * 0.28 - compress * 26;
 
-  // Calibrated optical ring (echoes CameraLens ticks from Scene 1)
-  const dialIn = prog(f, 474, 34, outExpo);
-  const compress = prog(f, EV.riserStart, 87, inOutCubic); // F552..F639
-  const inhale = prog(f, EV.vacuum, 9, inExpo); // crisp 150ms final squeeze F639..F648
-  const dialR = 310 - 252 * compress - 14 * inhale; // 310 -> 58 -> 44px matching ShockRing origin!
-  const dialRotCw = (f - PHASE.anticipation.from) * 0.36;
-  const dialRotCcw = -(f - PHASE.anticipation.from) * 0.24;
+  // Dissolve dial & waveforms smoothly *after* F648 as BrandReveal takes full opacity over 12 frames (F648..660)
+  const handoffExpand = prog(f, EV.brandImpact, 12, outExpo);
+  const dialRadiusOut = dialR + handoffExpand * 120;
+  const hudFadeOut = 1 - prog(f, EV.brandImpact, 12, inOutCubic);
 
-  // Dual harmonic waveform spanning across center horizon, tapering smoothly into tight filament prior to impact
-  const waveSpread = 240 + 1140 * prog(f, 470, 42, outExpo) - 620 * compress - 200 * inhale;
-  const beatSwell = 0.72 + 0.28 * Math.sin(((f - PHASE.anticipation.from) / 36) * Math.PI * 2);
-  const riserBoost = 1 + 0.55 * prog(f, EV.riserStart, 64, inOutCubic);
-  const ampMain = (34 * beatSwell * riserBoost * (1 - 0.78 * compress)) * (1 - 0.88 * inhale) + 1.5;
-  const phase = (f - PHASE.anticipation.from) * 0.12;
+  // Harmonic studio soundwave swelling cleanly on musical suspension and tightening right into F648
+  const waveSpread = 260 + 1140 * prog(f, 462, 44, outExpo) - 640 * compress - 220 * finalSqueeze;
+  const beatSwell = 0.72 + 0.28 * Math.sin((relF / 36) * Math.PI * 2);
+  const ampMain = 36 * beatSwell * (1 - 0.65 * compress) * (1 - 0.85 * finalSqueeze) + 1.2;
+  const phase = relF * 0.13;
 
   const wave1 = buildWavePath(960, 520, waveSpread, ampMain, phase, 4.5);
   const wave2 = buildWavePath(960, 520, waveSpread * 0.92, ampMain * 0.64, -phase * 1.25 + 1.1, 6.2);
   const wave3 = buildWavePath(960, 520, waveSpread * 0.85, ampMain * 0.42, phase * 1.65 + 2.4, 8.0);
 
-  // Calibration ticks around the primary optical ring
   const ticks = useMemo(
     () =>
       Array.from({ length: 36 }, (_, i) => {
@@ -99,16 +94,15 @@ export const BrandAnticipation: React.FC = () => {
     [],
   );
 
-  // Central focal energy brightens into crisp white-gold blade charge right at F648
-  const coreEnergy = 0.14 + 0.16 * compress + 0.24 * inhale;
+  const coreEnergy = 0.14 + 0.16 * compress + 0.18 * finalSqueeze;
 
   return (
     <AbsoluteFill style={{ opacity: enter }}>
       <AbsoluteFill style={{ transform: `translateX(${parX * 0.5}px) scale(${1.02 + 0.02 * driftP})` }}>
-        <Backdrop warmth={0.3 + 0.1 * driftP} glowY={48} grainSeed={6} />
+        <Backdrop warmth={0.32 + 0.08 * driftP} glowY={48} grainSeed={6} />
       </AbsoluteFill>
 
-      {/* Clearly visible sculpted charcoal-gold background ribbons flowing continuously into BrandReveal */}
+      {/* Sculpted charcoal-gold ribbons */}
       <AbsoluteFill style={{ opacity: bgOpacity, transform: `translateX(${parX}px) scale(${bgScale})` }}>
         <Img
           src={staticFile("assets/images/references/charcoal-gold-waves.jpg")}
@@ -116,17 +110,17 @@ export const BrandAnticipation: React.FC = () => {
         />
         <AbsoluteFill
           style={{
-            background: "radial-gradient(ellipse at center, rgba(5,5,7,0.14) 24%, rgba(5,5,7,0.82) 94%)",
+            background: "radial-gradient(ellipse at center, rgba(5,5,7,0.14) 24%, rgba(5,5,7,0.84) 94%)",
           }}
         />
       </AbsoluteFill>
 
       <LightSweep p={bgSheen} width={540} opacity={0.12} color="rgba(255,234,172,0.85)" />
       <LightCones intensity={beamIntensity} color={C.gold} tilt={beamTilt} />
-      <Bloom x={960} y={520} r={520 - 140 * compress} opacity={coreEnergy} color={compress > 0.6 ? C.goldHi : C.gold} />
+      <Bloom x={960} y={520} r={540 - 150 * compress} opacity={coreEnergy} color={compress > 0.6 ? C.goldHi : C.gold} />
 
-      {/* Precision Acoustic Filaments + Optical Lens Calibration Geometry */}
-      <AbsoluteFill style={{ pointerEvents: "none" }}>
+      {/* Optical Dial + Studio Frequency Filaments */}
+      <AbsoluteFill style={{ pointerEvents: "none", opacity: hudFadeOut }}>
         <svg width={1920} height={1080}>
           <defs>
             <linearGradient id="waveGrad" x1="0" y1="0" x2="1" y2="0">
@@ -143,7 +137,6 @@ export const BrandAnticipation: React.FC = () => {
             </linearGradient>
           </defs>
 
-          {/* Subtle peripheral axis guides marking BrandReveal frame bounds (FX0=330..FX1=1590) */}
           <g opacity={0.34 * guideP} stroke={C.silverMid} strokeWidth={1.35}>
             <line x1={330} x2={330 + 78 * guideP} y1={520} y2={520} />
             <line x1={1590 - 78 * guideP} x2={1590} y1={520} y2={520} />
@@ -151,33 +144,18 @@ export const BrandAnticipation: React.FC = () => {
             <line x1={960} x2={960} y1={930 - 44 * guideP} y2={930} />
           </g>
 
-          {/* Harmonic studio soundwaves evolving smoothly from center horizon */}
           <g opacity={dialIn}>
             <path d={wave3} fill="none" stroke="url(#waveSilver)" strokeWidth={1.25} opacity={0.55} />
             <path d={wave2} fill="none" stroke="url(#waveGrad)" strokeWidth={1.6} opacity={0.78} />
-            <path d={wave1} fill="none" stroke="url(#waveGrad)" strokeWidth={2.4 + inhale * 1.4} opacity={0.95} />
+            <path d={wave1} fill="none" stroke="url(#waveGrad)" strokeWidth={2.4 + finalSqueeze * 1.4} opacity={0.95} />
           </g>
 
-          {/* Charged horizontal white-gold filament right before F648 brand ignition */}
-          {inhale > 0.05 && (
-            <line
-              x1={960 - 420 * (1 - 0.55 * inhale)}
-              x2={960 + 420 * (1 - 0.55 * inhale)}
-              y1={520}
-              y2={520}
-              stroke={C.goldHi}
-              strokeWidth={1.8 + 2.2 * inhale}
-              opacity={0.75 * inhale}
-            />
-          )}
-
-          {/* Rotating calibrated optical ring (callback to Scene 1 cinema lens) */}
-          <g transform={`translate(960 520)`} opacity={dialIn}>
+          <g transform="translate(960 520)" opacity={dialIn}>
             <g transform={`rotate(${dialRotCw})`}>
-              <circle r={dialR} fill="none" stroke={C.gold} strokeWidth={2 + compress * 1.5} opacity={0.65 + 0.3 * compress} />
+              <circle r={dialRadiusOut} fill="none" stroke={C.gold} strokeWidth={2 + compress * 1.5} opacity={0.68 + 0.28 * compress} />
               {ticks.map(({ ang, major }, i) => {
-                const r0 = dialR + (major ? 4 : 7);
-                const r1 = dialR + (major ? 18 : 13);
+                const r0 = dialRadiusOut + (major ? 4 : 7);
+                const r1 = dialRadiusOut + (major ? 18 : 13);
                 return (
                   <line
                     key={i}
@@ -187,16 +165,15 @@ export const BrandAnticipation: React.FC = () => {
                     y2={Math.sin(ang) * r1}
                     stroke={major ? C.goldHi : C.silverMid}
                     strokeWidth={major ? 1.8 : 1.1}
-                    opacity={0.72 * (1 - 0.45 * compress)}
+                    opacity={0.72 * (1 - 0.4 * compress)}
                   />
                 );
               })}
             </g>
 
-            {/* Segmented outer brushed platinum gimbal arcs counter-rotating cleanly */}
             <g transform={`rotate(${dialRotCcw})`} opacity={0.48 + 0.25 * compress}>
               <circle
-                r={dialR + 36 * (1 - 0.72 * compress)}
+                r={dialRadiusOut + 36 * (1 - 0.72 * compress)}
                 fill="none"
                 stroke={C.silver}
                 strokeWidth={1.5}
@@ -204,8 +181,7 @@ export const BrandAnticipation: React.FC = () => {
               />
             </g>
 
-            {/* Pinpoint broadcast crimson diamond tally beacon at optical axis */}
-            <g opacity={0.45 + 0.55 * compress} transform={`scale(${0.8 + 0.35 * compress + 0.25 * inhale})`}>
+            <g opacity={0.48 + 0.52 * compress} transform={`scale(${0.8 + 0.32 * compress + 0.22 * finalSqueeze})`}>
               <polygon points="0,-10 10,0 0,10 -10,0" fill={C.redGlow} stroke={C.goldHi} strokeWidth={1.6} />
             </g>
           </g>

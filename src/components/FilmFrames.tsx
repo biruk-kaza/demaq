@@ -10,13 +10,13 @@ type Props = {
   count?: number;
 };
 
-// Focused crops strictly within filmmaking & studio optical atmosphere (no spoilers of wide podcast reveal or brand waves)
-const FRAME_SOURCES: Array<{ src: string; pos: string; zoom: number; tint?: string }> = [
-  { src: "assets/images/references/cinema-camera-rig.jpg", pos: "58% 18%", zoom: 1.65 }, // Director's monitor & lens HUD
-  { src: "assets/images/references/cinema-camera-rig.jpg", pos: "55% 58%", zoom: 1.55 }, // Cinema prime barrel & matte rail
-  { src: "assets/images/references/studio-mic-desk.jpg", pos: "33% 26%", zoom: 1.85 },   // Warm tungsten Edison studio bokeh
-  { src: "assets/images/references/cinema-camera-rig.jpg", pos: "84% 38%", zoom: 1.65 }, // Studio tungsten backlight reflection
-  { src: "assets/images/references/cinema-camera-rig.jpg", pos: "52% 48%", zoom: 1.15 }, // Full cinema camera rig shoulder profile
+// Strictly behind-the-scenes filmmaking & cinema rig optics (zero premature studio mic or brand-wave spoilers!)
+const FRAME_SOURCES: Array<{ src: string; pos: string; zoom: number }> = [
+  { src: "assets/images/references/cinema-camera-rig.jpg", pos: "58% 18%", zoom: 1.72 }, // External director's monitor & lens HUD
+  { src: "assets/images/references/cinema-camera-rig.jpg", pos: "55% 60%", zoom: 1.62 }, // Cinema prime lens housing & follow focus
+  { src: "assets/images/references/cinema-camera-rig.jpg", pos: "84% 38%", zoom: 1.72 }, // Warm tungsten rim flare across studio panels
+  { src: "assets/images/references/cinema-camera-rig.jpg", pos: "46% 36%", zoom: 1.38 }, // Camera rig handle & EVF monitor detail
+  { src: "assets/images/references/cinema-camera-rig.jpg", pos: "52% 48%", zoom: 1.16 }, // Operator tracking behind-the-scenes cinema rig
 ];
 
 /** Large-format 35mm cinema strip with sprocket perforations, frame-gate borders, and warm tungsten halation. */
@@ -30,16 +30,16 @@ export const FilmFrames: React.FC<Props> = ({ offset, frameW = 640, frameH = 380
     <div
       style={{
         position: "relative",
-        width: 2240,
+        width: 2300,
         height: stripH,
         overflow: "hidden",
         background: "linear-gradient(180deg, #0b0b0e 0%, #050507 18%, #050507 82%, #0b0b0e 100%)",
-        boxShadow: "0 30px 90px rgba(0,0,0,0.88)",
+        boxShadow: "0 30px 90px rgba(0,0,0,0.90)",
       }}
     >
       {/* Brushed champagne-gold 35mm rail borders */}
-      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 3.5, background: `linear-gradient(90deg, ${C.goldDeep}, ${C.goldHi}, ${C.goldMid})`, opacity: 0.8 }} />
-      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 3.5, background: `linear-gradient(90deg, ${C.goldMid}, ${C.goldHi}, ${C.goldDeep})`, opacity: 0.8 }} />
+      <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 3.5, background: `linear-gradient(90deg, ${C.goldDeep}, ${C.goldHi}, ${C.goldMid})`, opacity: 0.82 }} />
+      <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 3.5, background: `linear-gradient(90deg, ${C.goldMid}, ${C.goldHi}, ${C.goldDeep})`, opacity: 0.82 }} />
 
       {[0, 1].map((rep) => (
         <div
@@ -80,16 +80,16 @@ export const FilmFrames: React.FC<Props> = ({ offset, frameW = 640, frameH = 380
                     objectPosition: meta.pos,
                     transform: `scale(${meta.zoom})`,
                     transformOrigin: meta.pos,
-                    filter: "contrast(1.09) saturate(0.95) brightness(0.92)",
+                    filter: "contrast(1.10) saturate(0.92) brightness(0.94)",
                   }}
                 />
-                {/* Optical film-gate vignette & subtle amber edge halation */}
+                {/* Optical film-gate vignette & subtle tungsten edge halation */}
                 <div
                   style={{
                     position: "absolute",
                     inset: 0,
                     background:
-                      "radial-gradient(ellipse at center, rgba(0,0,0,0) 44%, rgba(5,5,7,0.52) 100%), linear-gradient(90deg, rgba(255,154,46,0.08) 0%, rgba(0,0,0,0) 14%, rgba(0,0,0,0) 86%, rgba(255,154,46,0.08) 100%)",
+                      "radial-gradient(ellipse at center, rgba(0,0,0,0) 44%, rgba(5,5,7,0.54) 100%), linear-gradient(90deg, rgba(255,154,46,0.09) 0%, rgba(0,0,0,0) 14%, rgba(0,0,0,0) 86%, rgba(255,154,46,0.09) 100%)",
                   }}
                 />
               </div>

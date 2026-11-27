@@ -11,8 +11,8 @@ export const Flash: React.FC<{ frame: number; at: number; dur?: number; strength
   color = C.white,
 }) => {
   const d = frame - at;
-  if (d < -1 || d > dur) return null;
-  const o = d < 0 ? 0.4 : Math.exp((-d / dur) * 4.5);
+  if (d < -2 || d > dur) return null;
+  const o = d < 0 ? Math.max(0, 1 + d * 0.42) * 0.45 : Math.exp((-d / dur) * 4.5);
   return <AbsoluteFill style={{ background: color, opacity: o * strength, mixBlendMode: "screen", pointerEvents: "none" }} />;
 };
 
@@ -43,7 +43,7 @@ export const ShockRing: React.FC<{ frame: number; at: number; dur?: number; x?: 
 }) => {
   const p = prog(frame, at, dur, (t) => 1 - Math.pow(1 - t, 3));
   if (frame < at || p >= 1) return null;
-  const r = 44 + p * maxR;
+  const r = 52 + p * maxR;
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
       <svg width={1920} height={1080}>

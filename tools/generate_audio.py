@@ -1,25 +1,26 @@
 #!/usr/bin/env python3
-"""Original, fully procedural 15-second audio for the Demaq Podcast Intro.
+"""Custom, movement-driven broadcast sound design & score for Demaq Podcast Intro (15.0s @ 48 kHz stereo).
 
-Synchronized at 100 BPM (1 beat = 0.60s = exact 36 frames @ 60fps).
-Everything is synthesized cleanly with numpy (no external samples). Deterministic RNG seed.
+Every sound effect is sculpted specifically around visual weight, direction, velocity, and spatial depth:
+  - NO generic repeated whoosh-1 bursts
+  - NO comb-filtering Haas stereo delays (low end <160 Hz strictly centered mono; room ambience decorrelated M/S)
+  - Warm additive ensemble keys + wooden tizita-minor mallet plucks + tight broadcast drums
+  - Spectral balance sculpted so climax impact (10.80s / F648) commands dynamic authority over slate clapper (4.13s)
 
-Timeline (seconds, 60fps => frame = s*60). Mirrors src/timing.ts EV:
-  0.00  (F000)  Scene 1: Opening Hook — dark obsidian room air + low D1 sub swell
-  0.30  (F018)  lensPower — optical servo activation
-  1.05  (F063)  recOn — REC indicator tally tone
-  1.95  (F117)  optical iris portal pass-through whoosh
-  2.00  (F120)  hookPush — warm aperture portal impact into set
-  2.40  (F144)  Scene 2: World of Entertainment — 100 BPM groove & 35mm transport ticks
-  3.50  (F210)  clapIn — clapperboard swing-in whoosh
-  4.20  (F252)  clap — crisp acoustic clapperboard snap on Beat 7.0
-  4.90  (F294)  boomWipe — directional boom-arm foreground wipe sweep
-  5.70  (F342)  mic — condenser mic warm thump + studio melodic deepening
-  7.80  (F468)  Scene 4: Brand Anticipation — drums thin to spacious harmonic suspension + waveform swells
-  9.20  (F552)  riserStart — ascending harmonic riser (9.20s -> 10.65s) + tightening snare ticks
- 10.65  (F639)  vacuum — crisp 150ms inhalation dip prior to climax
- 10.80  (F648)  brandImpact — UNIFIED CLIMAX (ደማቅ ፖድካስት reveal) on Beat 18.0 + metallic shimmer
- 12.40  (F744)  finalAccent — Stage B brushed specular sweep + warm resolution chime to 15.0s
+Explicit Sound-to-Visual Event Timeline (60fps, mirrors src/timing.ts EV):
+  0.00s - 2.40s  Warm obsidian studio drone fading smoothly in
+  0.28s - 1.18s  lens-focus     (peak @0.56s) : Oiled helical brass focus purr + 5 delicate iris ticks
+  1.05s - 1.23s  rec-tally      (peak @1.06s) : Warm rounded crystal tally tone
+  1.88s - 2.62s  portal-pass    (peak @2.40s) : Weighted low-mid air draw + soft optical pass thud (NO explosion)
+  2.40s - 3.68s  film-transport (music layer) : Decelerating 35mm sprocket shuttle ticks following FilmFrames ease
+  3.32s - 3.88s  slate-lift     (peak @3.64s) : Restrained R->Center air lift under 3D clapper arrival
+  4.13s - 4.52s  clap           (peak @4.14s) : Dry studio hardwood slate crack + compact early reflection
+  4.73s - 5.58s  wipe-pan       (peak @5.16s) : Directional C->Left pan sweep matching clapperboard whip velocity
+  5.55s - 6.07s  mic-settle     (peak @5.73s) : Intimate condenser proximity low breath upon mic focus
+  7.80s - 10.65s anticipation   (peak @10.62s): Lush Dm9->Bb->A7 chord swell + organic cello-air crescendo (no siren)
+ 10.65s - 10.79s vacuum         (breath dip)  : Clean 145ms inhalation dip prior to unified climax
+ 10.80s - 13.60s brand-impact + gold-bloom    : Broadcast signature hit (Mix #1 dynamic peak) + warm brushed bell sustain
+ 12.40s - 15.00s sheen-resolve                : Silky Stage B air shimmer + warm grounded octave resolve fade to zero
 """
 import os
 import wave
@@ -29,7 +30,7 @@ SR = 48000
 FPS = 60
 DUR = 15.0
 N = int(SR * DUR)
-rng = np.random.default_rng(7)
+rng = np.random.default_rng(19)
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "public", "assets", "audio")
 os.makedirs(os.path.join(ROOT, "music"), exist_ok=True)
@@ -41,12 +42,7 @@ def t(d):
     return np.arange(int(SR * d)) / SR
 
 
-def sine(f, d, ph=0.0):
-    return np.sin(2 * np.pi * f * t(d) + ph)
-
-
 def fast_lp(x, fc):
-    """FFT brickwall-ish lowpass (fast for long arrays)."""
     X = np.fft.rfft(x)
     f = np.fft.rfftfreq(len(x), 1 / SR)
     X *= 1 / (1 + (f / fc) ** 4)
@@ -64,13 +60,29 @@ def fast_bp(x, lo, hi):
     return fast_lp(fast_hp(x, lo), hi)
 
 
-def fade(x, a=0.004, r=0.01):
+def eq_master(stereo):
+    """Frequency-split mastering EQ: clear <30 Hz rumble, control 75 Hz sub mud, gently lift midrange warmth."""
+    out = np.zeros_like(stereo)
+    freqs = np.fft.rfftfreq(len(stereo), 1 / SR)
+    hp = (freqs / 30.0) ** 4 / (1 + (freqs / 30.0) ** 4)
+    # Control heavy sub boom (-3.4 dB @ 75 Hz) and clarify broadcast midrange (+2.2 dB @ 920 Hz)
+    sub_cut = 10 ** (-3.4 * np.exp(-((np.log2(np.maximum(freqs, 10) / 75.0)) ** 2) / 0.65) / 20.0)
+    mid_lift = 10 ** (2.2 * np.exp(-((np.log2(np.maximum(freqs, 10) / 920.0)) ** 2) / 1.1) / 20.0)
+    air_trim = 10 ** (-1.5 * (1 / (1 + (6500.0 / np.maximum(freqs, 10)) ** 4)) / 20.0)
+    curve = hp * sub_cut * mid_lift * air_trim
+    for ch in range(2):
+        X = np.fft.rfft(stereo[:, ch])
+        out[:, ch] = np.fft.irfft(X * curve, len(stereo))
+    return out
+
+
+def fade(x, a=0.005, r=0.015):
     x = x.copy()
     na, nr = int(SR * a), int(SR * r)
     if na and na < len(x):
-        x[:na] *= np.linspace(0, 1, na)
+        x[:na] *= np.linspace(0, 1, na) ** 1.3
     if nr and nr < len(x):
-        x[-nr:] *= np.linspace(1, 0, nr)
+        x[-nr:] *= np.linspace(1, 0, nr) ** 1.3
     return x
 
 
@@ -79,134 +91,275 @@ def place(buf, x, at, gain=1.0):
     if i >= len(buf) or i < 0:
         return
     m = min(len(x), len(buf) - i)
-    buf[i:i + m] += x[:m] * gain
+    buf[i : i + m] += x[:m] * gain
 
 
 def noise(d):
     return rng.standard_normal(int(SR * d))
 
 
-# ---------------------------------------------------------------- one-shots
-def kick(d=0.38):
+def pink_noise(d):
+    """Smooth -3dB/octave pink noise via FFT spectral shaping (warm air/silk instead of harsh white hiss)."""
+    n = int(SR * d)
+    w = rng.standard_normal(n)
+    W = np.fft.rfft(w)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    W *= 1.0 / np.sqrt(np.maximum(f, 20.0))
+    p = np.fft.irfft(W, n)
+    return p / (np.std(p) + 1e-9) * 0.25
+
+
+def studio_stereo(mono, width=0.22):
+    """
+    Comb-free phase-coherent M/S room ambience:
+    - Sub & low-end (<180 Hz) stay 100% locked centered mono (zero comb cancellation or bass smear!).
+    - Above 180 Hz gets soft symmetric early studio reflections for organic dimension.
+    """
+    low = fast_lp(mono, 180.0)
+    hi = mono - low
+    d1, d2 = int(0.0037 * SR), int(0.0061 * SR)
+    ref_l = np.concatenate([np.zeros(d1), hi[:-d1]]) * 0.42 - np.concatenate([np.zeros(d2), hi[:-d2]]) * 0.28
+    ref_r = np.concatenate([np.zeros(d1), hi[:-d1]]) * -0.42 + np.concatenate([np.zeros(d2), hi[:-d2]]) * 0.28
+    L = low + hi + ref_l * width
+    R = low + hi + ref_r * width
+    return np.stack([L, R], axis=1)
+
+
+def pan_curve(mono, pan_arr):
+    """Smooth constant-power stereo panning across duration."""
+    ang = (np.clip(pan_arr, -1.0, 1.0) + 1.0) * (np.pi / 4.0)
+    return np.stack([mono * np.cos(ang) * 1.414, mono * np.sin(ang) * 1.414], axis=1)
+
+
+# ---------------------------------------------------------------- custom foley & SFX
+
+def make_lens_focus(d=0.92):
+    """Oiled helical machined-brass camera focus gear + whisper-quiet iris ticks (no laser siren, precision refined)."""
     tt = t(d)
-    f = 42 + 110 * np.exp(-tt * 27)
-    ph = 2 * np.pi * np.cumsum(f) / SR
-    body = np.sin(ph) * np.exp(-tt * 8.5)
-    click = fast_hp(noise(d), 2200) * np.exp(-tt * 115) * 0.22
-    return fade(body + click, 0.001, 0.02)
+    env = np.sin(np.pi * np.clip(tt / d, 0, 1)) ** 1.5
+    # Delicate brushed anodized metal housing friction (band-limited 160-900 Hz, subtle, refined)
+    gear = (
+        np.sin(2 * np.pi * (108 + 18 * (tt / d)) * tt) * 0.08
+        + fast_bp(pink_noise(d), 240, 920) * 0.44
+    ) * env
+    # 5 delicate precision detent micro-ticks accelerating slightly with focus rack
+    ticks = np.zeros_like(tt)
+    for step_t in [0.18, 0.34, 0.48, 0.61, 0.72]:
+        tk_len = int(0.016 * SR)
+        tk_t = np.arange(tk_len) / SR
+        tk = (fast_bp(noise(0.016), 1900, 4200) * 0.42 + np.sin(2 * np.pi * 1650 * tk_t) * 0.06) * np.exp(-tk_t * 220)
+        place(ticks, tk, step_t, 0.50)
+    mono = fade(gear * 0.72 + ticks * 0.46, 0.03, 0.14)
+    return studio_stereo(mono, width=0.14)
 
 
-def snare(d=0.22):
+def make_rec_tally(d=0.18):
+    """Restrained optical camera viewfinder tally blip."""
     tt = t(d)
-    n = fast_bp(noise(d), 1400, 8200) * np.exp(-tt * 22)
-    tone = np.sin(2 * np.pi * 186 * tt) * np.exp(-tt * 30) * 0.45
-    return fade(n * 0.78 + tone, 0.001, 0.02)
+    f0 = 1174.66  # D6
+    tone = (np.sin(2 * np.pi * f0 * tt) * 0.45 + np.sin(2 * np.pi * f0 * 2 * tt) * 0.06) * np.exp(-tt * 24)
+    return studio_stereo(fade(tone, 0.006, 0.04), width=0.12)
 
 
-def hat(d=0.06):
-    return fade(fast_hp(noise(d), 7200) * np.exp(-t(d) * 72), 0.0005, 0.01) * 0.44
-
-
-def film_tick(d=0.03):
-    """Crisp mechanical 35mm sprocket / shutter tick."""
-    tt = t(d)
-    n = fast_bp(noise(d), 2200, 6800) * np.exp(-tt * 155)
-    return fade(n * 0.34, 0.0004, 0.006)
-
-
-def impact(d=3.2, boom=36, punch=0.75):
-    """Broadcast cinematic hit: clean sub weight + controlled air tail."""
-    tt = t(d)
-    f = boom + 66 * np.exp(-tt * 7.8)
-    sub = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 1.32)
-    burst = fast_lp(noise(d), 2400) * np.exp(-tt * 11) * punch
-    rumble = fast_lp(noise(d), 140) * np.exp(-tt * 1.75) * 0.92
-    transient = fast_hp(noise(d), 2600) * np.exp(-tt * 56) * 0.32
-    return fade(sub * 1.15 + burst + rumble + transient, 0.0008, 0.35)
-
-
-def whoosh(d=0.65, f0=240, f1=4800, peak=0.42):
-    tt = t(d)
-    n = noise(d)
-    out = np.zeros_like(n)
-    bands = np.geomspace(f0, f1, 14)
-    shape = np.sin(np.pi * np.clip(tt / d, 0, 1)) ** 1.7
-    for i, fc in enumerate(bands):
-        band = fast_bp(n, fc * 0.7, fc * 1.4)
-        centre = i / (len(bands) - 1)
-        w = np.exp(-((tt / d - centre) ** 2) / 0.022)
-        out += band * w
-    return fade(out * shape * peak * 2.8, 0.015, 0.06)
-
-
-def riser(d=1.45):
+def make_portal_pass(d=0.74):
+    """
+    Weighted camera travel straight THROUGH dilating prime lens glass (peaking ~0.52s = 2.40s / F144).
+    Velvet air pressure draw + damped lens housing resonance (zero harsh white-noise explosion!).
+    """
     tt = t(d)
     x = tt / d
-    n = fast_bp(noise(d), 550, 5600)
-    f = 146.83 * (2 ** (x * 2.4))  # D3 climbing smoothly 2.4 octaves into peak
-    tone = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.34
-    tone2 = np.sin(2 * np.pi * np.cumsum(f * 1.5) / SR) * 0.19
-    # Cut tail crisply cleanly right before 10.65s breath gap
-    return fade((n * 0.38 + tone + tone2) * (x ** 2.0), 0.02, 0.025)
+    pk = np.exp(-((x - 0.68) ** 2) / 0.045)
+    air = np.zeros_like(tt)
+    p = pink_noise(d)
+    for i, fc in enumerate(np.geomspace(110, 1150, 12)):
+        band = fast_bp(p, fc * 0.72, fc * 1.38)
+        centre = 0.12 + (i / 11.0) * 0.68
+        w = np.exp(-((x - centre) ** 2) / 0.025)
+        air += band * w
+    # Soft warm low-end proximity pass peaking right at 0.52s
+    f_low = 64 - 26 * np.clip((x - 0.55) * 2.2, 0, 1)
+    chest = np.sin(2 * np.pi * np.cumsum(f_low) / SR) * pk * 0.34
+    mono = fade(air * pk * 2.1 + chest, 0.04, 0.12)
+    return studio_stereo(mono, width=0.28)
 
 
-def beep(f=1760, d=0.11):
+def make_slate_lift(d=0.56):
+    """Subtle low-velocity cloth/air displacement panning softly R (+0.38) -> Center (0) under 3D clapper entry."""
     tt = t(d)
-    return fade(np.sin(2 * np.pi * f * tt) * 0.5 + np.sin(2 * np.pi * f * 2 * tt) * 0.08, 0.002, 0.025)
+    x = tt / d
+    env = np.sin(np.pi * np.clip(x, 0, 1)) ** 1.6
+    air = fast_bp(pink_noise(d), 120, 780) * env * 1.8
+    mono = fade(air, 0.04, 0.10)
+    return pan_curve(mono, 0.38 * (1.0 - x))
 
 
-def clap(d=0.45):
+def make_clap(d=0.38):
+    """Dry studio hardwood slate snap: crisp 3ms slap + resonant maple body + short room reflection."""
     tt = t(d)
-    snap = fast_bp(noise(d), 950, 7400) * np.exp(-tt * 58)
-    wood = np.sin(2 * np.pi * 540 * tt) * np.exp(-tt * 62) * 0.58
-    thud = np.sin(2 * np.pi * 112 * tt) * np.exp(-tt * 28) * 0.65
-    return fade(snap * 1.05 + wood + thud, 0.0005, 0.05)
+    # 3ms double-contact jaw strike micro-transients (clapper jaw + body rebound 3ms apart)
+    impact_noise = fast_bp(noise(d), 1100, 6200) * np.exp(-tt * 72)
+    rebound = np.zeros_like(tt)
+    place(rebound, fast_bp(noise(0.06), 1400, 5600) * np.exp(-t(0.06) * 90), 0.0032, 0.48)
+    wood1 = np.sin(2 * np.pi * 640 * tt) * np.exp(-tt * 78) * 0.55
+    wood2 = np.sin(2 * np.pi * 1380 * tt) * np.exp(-tt * 95) * 0.28
+    room = fast_bp(pink_noise(d), 380, 3200) * np.exp(-tt * 22) * 0.32
+    mono = fade(impact_noise * 0.92 + rebound + wood1 + wood2 + room, 0.0006, 0.05)
+    return studio_stereo(mono, width=0.20)
 
 
-def mic_thump(d=0.45):
+def make_wipe_pan(d=0.85):
+    """
+    Directional Center -> Left (-0.80) motion sweep synchronized to Clapperboard foreground whip (4.73s -> 5.58s).
+    Warm filtered silk air body + soft gimbal rail glide (totally distinct from lens portal!).
+    """
     tt = t(d)
-    f = 66 + 44 * np.exp(-tt * 28)
-    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 11)
-    pop = fast_lp(noise(d), 450) * np.exp(-tt * 38) * 0.55
-    return fade(body + pop, 0.001, 0.04)
+    x = tt / d
+    env = (np.sin(np.pi * np.clip(x, 0, 1)) ** 1.55)
+    p = pink_noise(d)
+    sweep = np.zeros_like(tt)
+    for i, fc in enumerate(np.geomspace(180, 1650, 12)):
+        band = fast_bp(p, fc * 0.72, fc * 1.38)
+        centre = 0.1 + (i / 11.0) * 0.72
+        w = np.exp(-((x - centre) ** 2) / 0.028)
+        sweep += band * w
+    glide = np.sin(2 * np.pi * (140 - 45 * x) * tt) * env * 0.12
+    mono = fade(sweep * env * 2.2 + glide, 0.04, 0.12)
+    # Sweeps actively Center (0.1) -> Left (-0.82) matching clapper exit past camera-left edge
+    return pan_curve(mono, 0.10 - 0.92 * (x ** 1.25))
 
 
-def shimmer(d=2.4):
-    """Refined golden metallic chordal shimmer (D minor 9th partials)."""
+def make_mic_settle(d=0.52):
+    """Warm, intimate studio microphone focus proximity breath (subtle damped shock-mount low weight)."""
+    tt = t(d)
+    f = 62 * np.exp(-tt * 8) + 38
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 9.5) * 0.72
+    air = fast_lp(pink_noise(d), 380) * np.exp(-tt * 14) * 0.65
+    return studio_stereo(fade(body + air, 0.008, 0.08), width=0.14)
+
+
+def make_anticipation_swell(d=1.55):
+    """Organic bowed-string + warm air swell rising cleanly into 10.65s vacuum breath (ZERO shrill siren!)."""
+    tt = t(d)
+    x = tt / d
+    # Bowed D-minor rich warm fifth harmonic swell gently opening LPF from 420->2500Hz
+    f_root = 146.83  # D3
+    tones = (
+        np.sin(2 * np.pi * f_root * tt) * 0.35
+        + np.sin(2 * np.pi * (f_root * 1.5) * tt) * 0.28
+        + np.sin(2 * np.pi * (f_root * 2.0) * tt) * 0.22
+        + np.sin(2 * np.pi * (f_root * 2.25) * tt) * 0.12  # D minor 9 warmth
+    )
+    air = fast_bp(pink_noise(d), 240, 2600) * 1.4
+    # Smooth exponential growth peaking ~1.35s then dipping smoothly for the vacuum breath
+    curve = (x ** 2.2) * (1.0 - np.clip((x - 0.90) / 0.10, 0, 1) ** 2)
+    mono = fade((tones * 0.55 + air * 0.45) * curve, 0.04, 0.04)
+    return studio_stereo(mono, width=0.32)
+
+
+def make_brand_impact(d=3.4):
+    """
+    Focused, authoritative broadcast emblem impact:
+    Controlled tight low weight (42->34 Hz) + warm wooden transient punch + crisp room tail (no muddy distortion).
+    """
+    tt = t(d)
+    f = 34 + 62 * np.exp(-tt * 11.5)
+    sub = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 1.45) * 0.95
+    knock = np.sin(2 * np.pi * 118 * tt) * np.exp(-tt * 28) * 0.62
+    burst = fast_bp(pink_noise(d), 140, 1800) * np.exp(-tt * 9.5) * 0.85
+    rumble = fast_lp(pink_noise(d), 150) * np.exp(-tt * 1.9) * 0.72
+    mono = fade(sub + knock + burst + rumble, 0.001, 0.40)
+    return studio_stereo(mono, width=0.26)
+
+
+def make_gold_bloom(d=2.4):
+    """Warm brushed champagne-gold acoustic harmonic shimmer supporting the title (zero vibrato wobble or harsh ring)."""
+    tt = t(d)
+    attack = np.clip(tt / 0.025, 0, 1) ** 1.3
+    out = np.zeros_like(tt)
+    # Tighter natural acoustic decay + pure consonant fifth/octave intervals (no wavy vibrato!)
+    for freq, amp, decay in [(293.66, 0.48, 2.1), (440.00, 0.42, 2.3), (587.33, 0.32, 2.6), (880.00, 0.18, 3.0), (1174.66, 0.09, 3.4)]:
+        out += amp * np.sin(2 * np.pi * freq * tt) * np.exp(-tt * decay)
+    silk = fast_bp(pink_noise(d), 1900, 4800) * np.exp(-tt * 3.6) * 0.24
+    mono = fade((out * 0.34 + silk) * attack, 0.008, 0.45)
+    return studio_stereo(mono, width=0.34)
+
+
+def make_sheen_resolve(d=2.3):
+    """Silky Stage B specular air brush + warm grounded octave resolve tapering cleanly to zero."""
+    tt = t(d)
+    x = tt / d
+    sweep_env = np.sin(np.pi * np.clip(x / 0.48, 0, 1)) ** 1.8 * (x < 0.48)
+    silk = fast_bp(pink_noise(d), 1500, 4200) * sweep_env * 0.32
+    bell = (
+        np.sin(2 * np.pi * 440.00 * tt) * np.exp(-tt * 1.9) * 0.32
+        + np.sin(2 * np.pi * 587.33 * tt) * np.exp(-tt * 2.2) * 0.26
+    ) * np.clip(tt / 0.03, 0, 1)
+    low_pad = np.sin(2 * np.pi * 73.42 * tt) * np.exp(-tt * 1.8) * 0.26
+    mono = fade(silk + bell * 0.40 + low_pad, 0.015, 0.65)
+    return studio_stereo(mono, width=0.28)
+
+
+def film_tick():
+    tt = t(0.024)
+    n = fast_bp(noise(0.024), 1800, 5200) * np.exp(-tt * 175)
+    return fade(n * 0.30, 0.0005, 0.006)
+
+
+# ---------------------------------------------------------------- drum & musical instruments
+
+def studio_kick(d=0.36):
+    tt = t(d)
+    f = 46 + 104 * np.exp(-tt * 32)
+    body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 10.5)
+    beater = fast_bp(noise(d), 1200, 4200) * np.exp(-tt * 120) * 0.28
+    return fade(body + beater, 0.001, 0.025)
+
+
+def studio_snare(d=0.22):
+    tt = t(d)
+    brush = fast_bp(pink_noise(d), 950, 5600) * np.exp(-tt * 24) * 1.1
+    shell = np.sin(2 * np.pi * 194 * tt) * np.exp(-tt * 34) * 0.42
+    return fade(brush * 0.72 + shell, 0.001, 0.02)
+
+
+def studio_hat(d=0.055):
+    tt = t(d)
+    return fade(fast_bp(pink_noise(d), 5200, 11000) * np.exp(-tt * 82), 0.0005, 0.01) * 0.40
+
+
+def midi(m):
+    return 440.0 * 2 ** ((m - 69) / 12)
+
+
+def warm_ensemble(notes, d, cutoff=1250):
+    """Band-limited additive warm keys / cello-like sustained bed (replaces raw buzzy sawtooths)."""
     tt = t(d)
     out = np.zeros_like(tt)
-    for f, g, dc in [(1174.66, 1.0, 1.7), (1760.0, 0.72, 2.0), (2349.32, 0.58, 2.4), (2936.65, 0.42, 2.9), (4400.0, 0.25, 3.6)]:
-        out += g * np.sin(2 * np.pi * f * tt + rng.uniform(0, 6.28)) * np.exp(-tt * dc)
-    sweep = fast_hp(noise(d), 5800) * np.exp(-tt * 2.8) * 0.09
-    return fade((out * 0.16 + sweep), 0.004, 0.35)
+    for m in notes:
+        f = midi(m)
+        for det in (-0.04, 0.0, 0.04):
+            ff = f * (2 ** (det / 12))
+            voice = (
+                np.sin(2 * np.pi * ff * tt) * 0.55
+                + np.sin(2 * np.pi * ff * 2 * tt) * 0.24
+                + np.sin(2 * np.pi * ff * 3 * tt) * 0.09
+                + np.sin(2 * np.pi * ff * 4 * tt) * 0.03
+            )
+            out += voice * 0.09
+    return fade(fast_lp(out, cutoff), 0.04, 0.08)
 
 
-def chime_resolve(d=2.2):
-    """Warm Stage B resolution bell accent synchronized with brushed specular sweep."""
+def tizita_mallet(m, d=0.45):
+    """Organic damped wooden mallet / krar-inspired warm pluck (replaces 8-bit square-wave pluck!)."""
     tt = t(d)
-    out = (
-        np.sin(2 * np.pi * 587.33 * tt) * np.exp(-tt * 1.8) * 0.45
-        + np.sin(2 * np.pi * 880.0 * tt) * np.exp(-tt * 2.1) * 0.38
-        + np.sin(2 * np.pi * 1318.51 * tt) * np.exp(-tt * 2.5) * 0.22
+    f = midi(m)
+    tone = (
+        np.sin(2 * np.pi * f * tt) * np.exp(-tt * 6.5) * 0.65
+        + np.sin(2 * np.pi * f * 2 * tt) * np.exp(-tt * 14.0) * 0.25
+        + np.sin(2 * np.pi * f * 3 * tt) * np.exp(-tt * 28.0) * 0.08
     )
-    sub = np.sin(2 * np.pi * 73.42 * tt) * np.exp(-tt * 2.4) * 0.35
-    return fade(out * 0.45 + sub, 0.003, 0.4)
-
-
-def lens_power(d=1.0):
-    """Camera lens activation: smooth servo glide + gentle optical ratchet."""
-    tt = t(d)
-    f = 160 + 780 * (tt / d) ** 1.4
-    servo = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.24 * np.sin(np.pi * np.clip(tt / d, 0, 1))
-    ratchet = (np.sign(np.sin(2 * np.pi * 20 * tt)) > 0) * fast_bp(noise(d), 1600, 4800) * 0.10 * (tt > 0.45)
-    return fade(servo + ratchet, 0.02, 0.12)
-
-
-# ---------------------------------------------------------------- stereo helpers
-def stereo_widen(x, delay_ms=14):
-    d = int(SR * delay_ms / 1000)
-    r = np.concatenate([np.zeros(d), x[:-d]]) if d else x
-    return np.stack([x, r], axis=1)
+    knock = fast_bp(pink_noise(d), 600, 2200) * np.exp(-tt * 140) * 0.16
+    return fade(tone + knock, 0.002, 0.04) * 0.58
 
 
 def write_wav(path, stereo, peak=0.89):
@@ -225,49 +378,25 @@ def soft_limit(x, drive=1.0):
     return np.tanh(x * drive) / np.tanh(drive)
 
 
-# ---------------------------------------------------------------- SFX files
+# ---------------------------------------------------------------- build stems
+
 def build_sfx():
     sfx = {
-        "lens-power": stereo_widen(lens_power(1.0)),
-        "rec-beep": stereo_widen(beep(), 8),
-        "whoosh-1": stereo_widen(whoosh(0.65, 220, 4800, 0.38)),
-        "hook-impact": stereo_widen(impact(2.0, 40, punch=0.45)),
-        "clap": stereo_widen(clap(), 6),
-        "mic-thump": stereo_widen(mic_thump(), 7),
-        "riser": stereo_widen(riser(1.45), 18),
-        "brand-impact": stereo_widen(impact(3.8, 36, punch=0.72)),
-        "metal-shimmer": stereo_widen(shimmer(2.4), 22),
-        "final-impact": stereo_widen(chime_resolve(2.2), 18),
+        "lens-focus": make_lens_focus(0.92),
+        "rec-tally": make_rec_tally(0.18),
+        "portal-pass": make_portal_pass(0.74),
+        "slate-lift": make_slate_lift(0.56),
+        "clap": make_clap(0.38),
+        "wipe-pan": make_wipe_pan(0.85),
+        "mic-settle": make_mic_settle(0.52),
+        "anticipation-swell": make_anticipation_swell(1.55),
+        "brand-impact": make_brand_impact(3.40),
+        "gold-bloom": make_gold_bloom(2.60),
+        "sheen-resolve": make_sheen_resolve(2.40),
     }
     for name, x in sfx.items():
         write_wav(os.path.join(ROOT, "sfx", name + ".wav"), x, 0.85)
     return sfx
-
-
-# ---------------------------------------------------------------- music bed
-def midi(m):
-    return 440.0 * 2 ** ((m - 69) / 12)
-
-
-def pad(notes, d, bright=1.0):
-    tt = t(d)
-    out = np.zeros_like(tt)
-    for m in notes:
-        f = midi(m)
-        for det in (-0.06, 0.0, 0.06):
-            ff = f * 2 ** (det / 12)
-            saw = 2 * ((tt * ff) % 1.0) - 1
-            out += saw * 0.09
-    return fast_lp(out, 1300 * bright)
-
-
-def pluck(m, d=0.5):
-    tt = t(d)
-    f = midi(m)
-    saw = 2 * ((tt * f) % 1.0) - 1
-    sq = np.sign(np.sin(2 * np.pi * f * tt))
-    x = (saw * 0.55 + sq * 0.25) * np.exp(-tt * 7.5)
-    return fade(fast_lp(x, 4600), 0.002, 0.03) * 0.48
 
 
 def build_music():
@@ -281,145 +410,155 @@ def build_music():
         place(L, x, at, g * np.cos(ang) * 1.414)
         place(R, x, at, g * np.sin(ang) * 1.414)
 
-    # D minor / Ethiopian tizita-minor colour (D F G A C)
-    # 0.00s - 2.40s (Scene 1: Hook) — dark obsidian tension + rising sub D1
-    sub = sine(36.71, 2.35) * (np.linspace(0, 1, int(SR * 2.35)) ** 1.8) * 0.46
-    add(sub, 0.0, 0.78)
-    add(fast_lp(noise(2.2), 420) * (np.linspace(0, 1, int(SR * 2.2)) ** 2.4) * 0.24, 0.0, 0.9)
-    p0 = pad([50, 57, 62], 7.8, 0.68) * np.linspace(0.06, 0.96, int(SR * 7.8)) ** 1.25
-    add(p0, 0.0, 0.44)
+    # 0.00s - 2.40s: Warm dark obsidian cinema room drone (D2/A2/D3, slow gentle breath in)
+    tt0 = t(2.45)
+    drone = warm_ensemble([38, 45, 50], 2.45, 680) * (np.linspace(0.05, 0.95, int(SR * 2.45)) ** 1.35)
+    sub_intro = np.sin(2 * np.pi * 36.71 * tt0) * (np.linspace(0, 1, int(SR * 2.45)) ** 1.6) * 0.24
+    add(drone, 0.0, 0.62)
+    add(sub_intro, 0.0, 0.55)
 
-    # 2.40s - 5.40s (Scene 2: World of Production) — Beats 4, 5, 6, 7 (CLAP!), 8
-    for b in range(4, 9):
+    # 2.40s - 7.80s: Warm continuous lush Dm bed underneath production & podcast scenes
+    p_mid = warm_ensemble([50, 57, 62, 65], 5.45, 920) * np.hanning(int(SR * 5.45)) ** 0.22
+    add(p_mid, 2.38, 0.48)
+
+    # 2.40s - 5.40s (Act II: Production): Tight broadcast groove + decelerating 35mm transport ticks
+    for b in range(4, 9):  # Beats 4..8 (2.40, 3.00, 3.60, 4.20, 4.80)
         at = b * beat
-        add(kick(), at, 0.90)
+        add(studio_kick(), at, 0.82)
         if b in (5, 7):
-            add(snare(), at, 0.46)
-        add(hat(), at + beat / 2, 0.42, pan=0.28)
-    # Crisp 35mm transport sprocket ticks cleanly spanning FilmFrames window (2.40s..3.60s)
-    for k in range(16, 25):  # 16th-note = 0.15s = 9 frames
-        add(film_tick(), k * beat / 4, 0.24, pan=-0.28 if k % 2 else 0.28)
+            add(studio_snare(), at, 0.42)
+        add(studio_hat(), at + beat / 2, 0.34, pan=0.25)
+    # Decelerating 35mm sprocket shuttle ticks aligned to easeStrip (2.40s -> 3.65s)
+    shuttle_t = 2.40
+    step = 0.095
+    while shuttle_t < 3.62:
+        add(film_tick(), shuttle_t, 0.22 * (1.0 - (shuttle_t - 2.40) * 0.45), pan=-0.18)
+        shuttle_t += step
+        step *= 1.075  # decelerates naturally matching visual strip deceleration!
 
-    # Warm sub bass on 8th notes 2.40s..7.65s following Dm - Bb - C - Dm
-    for i in range(8, 26):  # 2.40s..7.50s
+    # Warm bass groove (Dm - Bb - C - Dm) locked cleanly centered
+    for i in range(8, 26):  # 2.40s .. 7.50s
         at = i * (beat / 2)
         root = [38, 38, 34, 36][((i - 8) // 4) % 4]
-        x = np.sin(2 * np.pi * midi(root) * t(0.26)) * np.exp(-t(0.26) * 6.0)
-        add(fade(x, 0.002, 0.03), at, 0.52)
+        tb = t(0.28)
+        xb = (np.sin(2 * np.pi * midi(root) * tb) * 0.82 + np.sin(2 * np.pi * midi(root + 12) * tb) * 0.20) * np.exp(-tb * 6.5)
+        add(fade(xb, 0.003, 0.03), at, 0.44)
 
-    # 5.40s - 7.80s (Scene 3: Podcast Atmosphere) — Beats 9..12 warmer groove + melodic motif
+    # 5.40s - 7.80s (Act III: Studio Podcast): Deep groove + Ethiopian tizita-minor warm wooden motif
     for b in range(9, 13):
         at = b * beat
-        add(kick(), at, 0.84)
+        add(studio_kick(), at, 0.78)
         if b % 2 == 1:
-            add(snare(), at, 0.48)
-        add(hat(), at + beat / 2, 0.38, pan=0.3)
-        add(hat(0.04), at + beat / 4, 0.15, pan=-0.3)
+            add(studio_snare(), at, 0.44)
+        add(studio_hat(), at + beat / 2, 0.32, pan=0.25)
 
     scale = [62, 65, 67, 69, 72, 74, 77, 79]
     patt_s3 = [0, 2, 3, 2, 4, 3, 2, 0]
-    for idx, step in enumerate(range(18, 26)):  # 5.40s..7.50s
-        at = step * (beat / 2)
+    for idx, st in enumerate(range(18, 26)):  # 5.40s..7.50s
+        at = st * (beat / 2)
         m = scale[patt_s3[idx % len(patt_s3)]]
-        add(pluck(m, 0.38), at, 0.28, pan=-0.3 if idx % 2 else 0.3)
+        add(tizita_mallet(m, 0.42), at, 0.34, pan=-0.22 if idx % 2 else 0.22)
 
-    # 7.80s - 10.65s (Scene 4: Brand Anticipation) — spacious chordal surge matching animated soundwaves
+    # 7.80s - 10.65s (Act IV: Anticipation Bridge): Rich Dm9 -> Bbmaj7 -> A7sus4 chord progression
     anticipation_chords = [
-        (7.80, [50, 57, 62, 65], 1.45),   # Dm wave awakening
-        (9.20, [46, 53, 58, 62], 1.45),   # Bb riser intensification
+        (7.80, [50, 57, 62, 64, 65], 1.42, 1150),  # Dm9 warm suspension
+        (9.10, [46, 53, 58, 62, 65], 1.56, 1550),  # Bbmaj7 lifting intensity
     ]
-    for at, ch, dur_c in anticipation_chords:
-        swell = pad(ch, dur_c, 1.2) * np.linspace(0.32, 1.0, int(SR * dur_c)) ** 1.15
-        add(swell, at, 0.64)
-    for b in [13, 14, 15, 16]:  # 7.80, 8.40, 9.00, 9.60 sparse heartbeat anchor kicks
-        add(kick(), b * beat, 0.68)
-    # Crisp accelerating tension snare ticks 9.45s..10.575s stopping clean before the 150ms inhalation vacuum
-    for i in range(4):
-        add(snare(), 9.45 + i * 0.22, 0.30 + i * 0.08)
-    for i in range(4):
-        add(snare(), 10.22 + i * 0.10, 0.44 + i * 0.08)
+    for at, ch, dc, fc in anticipation_chords:
+        swell = warm_ensemble(ch, dc, fc) * (np.linspace(0.35, 1.0, int(SR * dc)) ** 1.15)
+        add(swell, at, 0.62)
 
-    # Crisp 150ms tension vacuum duck (10.65s..10.79s) right before the 10.80s brand eruption
+    # Restrained warm heartbeat anchors (NO EDM snare clutter!)
+    for b in [13, 14, 15, 16]:
+        add(studio_kick(), b * beat, 0.62)
+    # Soft damped brushed pulse rising quietly into 10.60s vacuum
+    for i in range(6):
+        add(studio_snare(), 9.45 + i * 0.19, 0.20 + i * 0.05)
+
+    # Crisp 150ms inhalation tension tuck (10.65s -> 10.795s) right prior to Beat 18 impact
     v0, v1 = int(10.65 * SR), int(10.795 * SR)
     duck = np.ones(v1 - v0)
-    duck[:int(0.03 * SR)] = np.linspace(1.0, 0.14, int(0.03 * SR))
-    duck[int(0.03 * SR):] = 0.14
+    nramp = int(0.035 * SR)
+    duck[:nramp] = np.linspace(1.0, 0.12, nramp)
+    duck[nramp:] = 0.12
     L[v0:v1] *= duck
     R[v0:v1] *= duck
 
-    # 10.80s - 15.00s (Scene 5: Signature Brand Reveal — Beat 18 Impact -> Beat 21 Stage B Resolve)
-    for b in [18, 19, 20]:  # 10.80, 11.40, 12.00 confident broadcast beats
+    # 10.80s - 15.00s (Act V: Unified Signature Reveal — Beat 18 Climax -> Beat 21 Resolve)
+    for b in [18, 19, 20]:  # 10.80, 11.40, 12.00
         at = b * beat
-        add(kick(0.44), at, 0.96)
+        add(studio_kick(0.42), at, 0.88)
         if b == 19:
-            add(snare(), at, 0.56)
-        add(hat(), at + beat / 2, 0.36, pan=0.3)
+            add(studio_snare(), at, 0.50)
+        add(studio_hat(), at + beat / 2, 0.30, pan=0.25)
 
-    # Monumental Stage A signature chord (10.80s -> 12.60s)
-    sig_1 = pad([38, 50, 57, 62, 65, 69], 1.85, 1.85) * np.hanning(int(SR * 1.85)) ** 0.24
-    add(sig_1, 10.80, 0.76)
+    # Majestic Stage A chord (10.80 -> 12.55s)
+    sig_1 = warm_ensemble([38, 50, 57, 62, 65, 69], 1.85, 1900) * np.hanning(int(SR * 1.85)) ** 0.22
+    add(sig_1, 10.80, 0.72)
 
-    # Heroic D-minor pentatonic fanfare motif over Stage A (10.80..12.40)
+    # Warm signature tizita-minor mallet identity motif (10.80 -> 12.40)
     hero_notes = [
-        (10.80, 62, 0.45),
-        (11.10, 65, 0.35),
-        (11.40, 69, 0.45),
+        (10.80, 62, 0.48),
+        (11.10, 65, 0.38),
+        (11.40, 69, 0.48),
         (11.70, 74, 0.55),
-        (12.05, 72, 0.45),
-        (12.40, 74, 1.8),
+        (12.05, 72, 0.48),
+        (12.40, 74, 1.90),
     ]
     for at, note, nd in hero_notes:
-        add(pluck(note, nd), at, 0.38, pan=0.14)
+        add(tizita_mallet(note, nd), at, 0.42, pan=0.10)
 
-    # Stage B (12.40s - 15.00s): warm grounded sustain settling cleanly into final hold
-    final = pad([38, 50, 57, 62, 69], 2.6, 1.48) * np.exp(-t(2.6) * 0.72)
-    add(final, 12.40, 0.80)
-    add(sine(36.71, 2.6) * np.exp(-t(2.6) * 0.95) * 0.55, 12.40, 0.85)
-    add(shimmer(2.2), 10.82, 0.28)
+    # Stage B (12.40 -> 15.00s): Warm resonant sustain fading smoothly with natural tail
+    final_pad = warm_ensemble([38, 50, 57, 62, 69], 2.6, 1500) * (np.exp(-t(2.6) * 0.78))
+    add(final_pad, 12.40, 0.74)
+    add(np.sin(2 * np.pi * 36.71 * t(2.6)) * np.exp(-t(2.6) * 1.15) * 0.28, 12.40, 0.70)
 
-    # Stereo M/S polish
+    # Balanced gentle M/S width + mastering EQ
     mid = (L + R) / 2
-    side = (L - R) / 2 * 1.18
-    L, R = mid + side, mid - side
-    out = np.stack([L, R], axis=1)
-    out = soft_limit(out, 1.2)
-    fo = int(SR * 0.85)
-    out[-fo:] *= np.linspace(1, 0, fo)[:, None] ** 1.6
-    out[: int(SR * 0.015)] *= np.linspace(0, 1, int(SR * 0.015))[:, None]
+    side = (L - R) / 2 * 1.14
+    out = np.stack([mid + side, mid - side], axis=1)
+    out = eq_master(out)
+    out = soft_limit(out, 1.12)
+    # Long 1.35s musical fadeout ensuring zero abrupt cutoff at 15.00s
+    fo = int(SR * 1.35)
+    out[-fo:] *= (np.linspace(1, 0, fo)[:, None] ** 1.75)
+    out[: int(SR * 0.02)] *= np.linspace(0, 1, int(SR * 0.02))[:, None]
     write_wav(os.path.join(ROOT, "music", "demaq-intro-theme.wav"), out, 0.72)
     return out
 
 
-# (sfx name, frame @60fps, gain). Mirrors src/timing.ts EV.
+# Explicit visual-audio sync map (mirrors src/timing.ts EV)
+# Calibrated levels so climax @ 10.80s is undisputed dynamic peak, while slate @ 4.13s stays balanced!
 EVENTS = [
-    ("lens-power", 18, 0.52),     # 0.30s
-    ("rec-beep", 63, 0.42),       # 1.05s
-    ("whoosh-1", 114, 0.46),      # 1.90s optical portal pass
-    ("hook-impact", 120, 0.54),   # 2.00s push through iris onto set
-    ("whoosh-1", 208, 0.44),      # 3.47s clapper swing in
-    ("clap", 252, 0.88),          # 4.20s crisp slate snap
-    ("whoosh-1", 294, 0.42),      # 4.90s boom-arm foreground wipe
-    ("mic-thump", 342, 0.78),     # 5.70s studio mic hero arrival
-    ("riser", 552, 0.68),         # 9.20s -> 10.65s riser into vacuum
-    ("brand-impact", 648, 0.94),  # 10.80s unified title climax
-    ("metal-shimmer", 650, 0.66), # 10.83s metallic sheen
-    ("final-impact", 744, 0.60),  # 12.40s Stage B brushed sweep resolve
+    ("lens-focus", 17, 0.48),           # 0.28s gear + aperture helical unlock
+    ("rec-tally", 63, 0.40),            # 1.05s viewfinder tally tone
+    ("portal-pass", 113, 0.64),         # 1.88s weighted dolly push through iris glass (peaking ~2.40s)
+    ("slate-lift", 199, 0.36),          # 3.32s soft R->Center air under 3D clapper entry
+    ("clap", 248, 0.64),                # 4.13s crisp hardwood slate crack (tight & tucked below 10.80s climax!)
+    ("wipe-pan", 284, 0.54),            # 4.73s C->Left pan sweep matching clapper whip R->L
+    ("mic-settle", 333, 0.56),          # 5.55s warm condenser proximity settle
+    ("anticipation-swell", 546, 0.62),  # 9.10s -> 10.65s organic cello-air swell
+    ("brand-impact", 648, 1.00),        # 10.80s UNIFIED CLIMAX (#1 dynamic anchor!)
+    ("gold-bloom", 649, 0.52),          # 10.82s restrained brushed acoustic shimmer
+    ("sheen-resolve", 744, 0.52),       # 12.40s Stage B silk specular resolve
 ]
 
 
 def build_mix(music, sfx):
-    mix = music.copy() * 0.8
+    mix = music.copy() * 0.82
     for name, frame, g in EVENTS:
         x = sfx[name]
         i = int(frame / FPS * SR)
         m = min(len(x), len(mix) - i)
         if m > 0:
-            mix[i:i + m] += x[:m] * g * 0.55
+            mix[i : i + m] += x[:m] * g * 0.56
+    mix = eq_master(mix)
     mix = soft_limit(mix, 1.08)
     mix = mix - mix.mean(axis=0)
     mix = mix / max(np.max(np.abs(mix)), 1e-9) * 0.891
-    fo = int(SR * 0.45)
-    mix[-fo:] *= np.linspace(1, 0, fo)[:, None]
+    # Clean 1.1s natural decay fade into 15.00s silence (never cuts abruptly!)
+    fo = int(SR * 1.10)
+    mix[-fo:] *= (np.linspace(1, 0, fo)[:, None] ** 1.6)
     write_wav(os.path.join(ROOT, "mix", "demaq-intro-mix.wav"), mix, 0.891)
     return mix
 
@@ -430,4 +569,4 @@ if __name__ == "__main__":
     _mix = build_mix(_music, _sfx)
     print("duration s:", len(_mix) / SR)
     print("peak dBFS:", 20 * np.log10(np.max(np.abs(_mix))))
-    print("audio generated in", os.path.abspath(ROOT))
+    print("audio generated cleanly in", os.path.abspath(ROOT))

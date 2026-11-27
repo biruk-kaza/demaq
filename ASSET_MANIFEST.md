@@ -9,7 +9,7 @@
 | `public/assets/images/references/charcoal-gold-waves.jpg` | Dark matte charcoal & subtle gold wave backdrop (Scene 4 & Scene 5) | User-supplied reference | User-supplied | Yes |
 | `public/assets/audio/mix/demaq-intro-mix.wav` | Final 15.0s 48kHz stereo mix used by `AudioTrack.tsx` | `tools/generate_audio.py` | Original | Yes |
 | `public/assets/audio/music/demaq-intro-theme.wav` | 15.0s music bed stem | `tools/generate_audio.py` | Original | Source for mix |
-| `public/assets/audio/sfx/*.wav` (`lens-power`, `rec-beep`, `whoosh-1`, `hook-impact`, `clap`, `mic-thump`, `riser`, `brand-impact`, `metal-shimmer`, `final-impact`) | SFX stems | `tools/generate_audio.py` | Original | Source for mix |
+| `public/assets/audio/sfx/*.wav` (`lens-focus`, `rec-tally`, `portal-pass`, `slate-lift`, `clap`, `wipe-pan`, `mic-settle`, `anticipation-swell`, `brand-impact`, `gold-bloom`, `sheen-resolve`) | Custom movement-specific SFX stems | `tools/generate_audio.py` | Original | Source for mix |
 | `public/assets/video`, `src/assets` | Reserved, empty | n/a | n/a | No |
 
 No external network fetches at render time; no celebrity photos; no placeholder assets.

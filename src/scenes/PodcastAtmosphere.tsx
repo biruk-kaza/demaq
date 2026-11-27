@@ -4,45 +4,46 @@ import { useAbsFrame } from "../animations/useAbsFrame";
 import { Backdrop, Bloom } from "../components/CinematicLighting";
 import { LightSweep } from "../components/LightSweep";
 import { ParticleSystem } from "../components/ParticleSystem";
-import { Flash } from "../components/SceneTransitions";
 import { PHASE, EV } from "../timing";
 import { C, inOutCubic, outExpo, prog } from "../styles/theme";
 
 /**
- * PHASE 3 (4.90s - 8.40s @ 60fps): The Podcast Atmosphere.
- * Revealed crisply behind the diagonal clapperboard boom-arm wipe (F294..F338) along a matching
- * camera trajectory, preserving the authentic photographic beauty of the warm broadcast studio,
- * peaking with acoustic presence pulses on the condenser mic at F342 (5.70s), and tapering smoothly
- * into optical chiaroscuro around the mic core as BrandAnticipation awakens (NO pitch-black abyss).
+ * PHASE 3 (4.70s - 8.40s @ 60fps): The Podcast Atmosphere.
+ * Arrives via smooth R->L camera whip deceleration matching the sweeping clapperboard momentum,
+ * glides seamlessly into warm condenser mic focus without any step brightness spike,
+ * and transitions organically via soft optical chiaroscuro into Scene 4's sculpted frequency core.
  */
 export const PodcastAtmosphere: React.FC = () => {
   const f = useAbsFrame(PHASE.podcast.from);
 
-  // Diagonal arrival track syncing cleanly with the wiping clapperboard's momentum (F294..F350)
-  const slideIn = prog(f, PHASE.podcast.from, 48, outExpo);
-  const drift = prog(f, 336, 150, inOutCubic);
+  // Smooth lateral pan matching EntertainmentMontage's whip momentum (F282..F348)
+  const slideIn = prog(f, PHASE.podcast.from, 60, outExpo);
+  // Continuous purposeful dolly destination toward microphone grille center
+  const dolly = prog(f, 326, 170, inOutCubic);
 
-  // Purposeful cinematographer push-in centering subtly toward the suspended broadcast microphone capsule
-  const scale = 1.08 - 0.04 * slideIn + 0.14 * drift;
-  const panX = 42 * (1 - slideIn) - 18 * drift;
-  const panY = -14 * (1 - slideIn) - 12 * drift;
+  const scale = 1.08 - 0.03 * slideIn + 0.14 * dolly;
+  const panX = 160 * (1 - slideIn) - 24 * dolly;
+  const panY = -14 * dolly;
 
-  const micAccent = f >= EV.mic ? Math.exp(-(f - EV.mic) * 0.07) : 0;
-  const studioSweep = prog(f, EV.mic + 8, 56, inOutCubic);
+  // Smooth bell-shaped acoustic breathing swell around EV.mic (ZERO 1-frame step jump!)
+  const micAttack = prog(f, EV.mic - 6, 10, outExpo);
+  const micRelease = Math.exp(-Math.max(0, f - (EV.mic + 4)) * 0.055);
+  const micAccent = micAttack * micRelease;
 
-  // Acoustic presence pulse radiating softly from the microphone windscreen (centered approx x=920, y=495)
-  const pulseP = prog(f, EV.mic, 58, outExpo);
+  const studioSweep = prog(f, EV.mic + 10, 62, inOutCubic);
+
+  // Gentle concentric acoustic resonance waves on windscreen capsule (x=920, y=490)
+  const pulseP = prog(f, EV.mic, 60, outExpo);
   const pulse2P = prog(f, EV.mic + 16, 62, outExpo);
 
-  // Smooth transition into Scene 4 chiaroscuro without crushing screen to black hole:
-  // outer studio recedes in subtle optical defocus while center tungsten glow hands directly to BrandAnticipation
-  const toBrand = prog(f, EV.anticipation - 12, 34, inOutCubic);
+  // Organic chiaroscuro isolation into BrandAnticipation (F452..F498)
+  const toBrand = prog(f, EV.anticipation - 16, 42, inOutCubic);
 
   return (
     <AbsoluteFill style={{ background: C.black }}>
-      <Backdrop warmth={0.36 - 0.08 * toBrand} glowY={48} grainSeed={5} />
+      <Backdrop warmth={0.36 - 0.06 * toBrand} glowY={48} grainSeed={5} />
 
-      <AbsoluteFill style={{ opacity: 1 - 0.65 * toBrand }}>
+      <AbsoluteFill style={{ opacity: 1 - 0.62 * toBrand }}>
         <AbsoluteFill
           style={{
             transform: `translate(${panX}px, ${panY}px) scale(${scale})`,
@@ -56,52 +57,50 @@ export const PodcastAtmosphere: React.FC = () => {
               height: "100%",
               objectFit: "cover",
               objectPosition: "52% 46%",
-              filter: `contrast(1.07) brightness(${0.96 + 0.09 * micAccent - 0.22 * toBrand}) ${toBrand > 0.02 ? `blur(${toBrand * 8}px)` : ""}`,
+              filter: `contrast(1.06) brightness(${(0.95 + 0.06 * micAccent - 0.18 * toBrand).toFixed(3)}) ${toBrand > 0.02 ? `blur(${(toBrand * 8).toFixed(2)}px)` : ""}`,
             }}
           />
         </AbsoluteFill>
 
-        {/* Controlled broadcast chiaroscuro vignette framing the warm studio without blacking out */}
+        {/* Balanced warm chiaroscuro room vignette framing focus on condenser capsule */}
         <AbsoluteFill
           style={{
-            background: `radial-gradient(ellipse at 49% 46%, rgba(8,6,4,${0.04 + 0.18 * toBrand}) 22%, rgba(5,5,7,${0.56 + 0.34 * toBrand}) 90%)`,
+            background: `radial-gradient(ellipse at 49% 46%, rgba(8,6,4,${(0.04 + 0.16 * toBrand).toFixed(3)}) 24%, rgba(5,5,7,${(0.54 + 0.34 * toBrand).toFixed(3)}) 90%)`,
           }}
         />
 
-        {/* Restrained acoustic presence rings originating cleanly on the condenser capsule */}
         {(pulseP > 0 && pulseP < 1) || (pulse2P > 0 && pulse2P < 1) ? (
           <svg width={1920} height={1080} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
             {pulseP > 0 && pulseP < 1 && (
               <circle
                 cx={920}
                 cy={490}
-                r={56 + pulseP * 240}
+                r={58 + pulseP * 230}
                 fill="none"
                 stroke={C.goldHi}
                 strokeWidth={2 * (1 - pulseP)}
-                opacity={(1 - pulseP) * 0.42}
+                opacity={(1 - pulseP) * 0.38}
               />
             )}
             {pulse2P > 0 && pulse2P < 1 && (
               <circle
                 cx={920}
                 cy={490}
-                r={56 + pulse2P * 320}
+                r={58 + pulse2P * 300}
                 fill="none"
                 stroke={C.amber}
                 strokeWidth={1.5 * (1 - pulse2P)}
-                opacity={(1 - pulse2P) * 0.32}
+                opacity={(1 - pulse2P) * 0.28}
               />
             )}
           </svg>
         ) : null}
 
-        <LightSweep p={studioSweep} width={520} opacity={0.22} color="rgba(255,232,172,0.88)" />
-        <Bloom x={920} y={490} r={460} opacity={0.14 + 0.14 * micAccent + 0.06 * toBrand} color={C.amber} />
+        <LightSweep p={studioSweep} width={520} opacity={0.18} color="rgba(255,232,172,0.88)" />
+        <Bloom x={920} y={490} r={460} opacity={0.14 + 0.10 * micAccent + 0.05 * toBrand} color={C.amber} />
       </AbsoluteFill>
 
-      <ParticleSystem frame={f} count={18} seed={29} drift={0.28} opacity={0.34 * (1 - 0.6 * toBrand)} />
-      <Flash frame={f} at={EV.mic} dur={12} strength={0.07} color={C.goldHi} />
+      <ParticleSystem frame={f} count={18} seed={29} drift={0.28} opacity={0.34 * (1 - 0.55 * toBrand)} />
     </AbsoluteFill>
   );
 };
