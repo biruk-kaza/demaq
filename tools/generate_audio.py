@@ -1,23 +1,25 @@
 #!/usr/bin/env python3
 """Original, fully procedural 15-second audio for the Demaq Podcast Intro.
 
-Everything is synthesized from scratch with numpy (no samples, no downloads),
-so there are no third-party licensing concerns. Deterministic: fixed RNG seed.
+Synchronized at 100 BPM (1 beat = 0.60s = exact 36 frames @ 60fps).
+Everything is synthesized cleanly with numpy (no external samples). Deterministic RNG seed.
 
-Timeline (seconds, 60fps => frame = s*60). Keep in sync with src/timing.ts:
-  0.00  (F000)  Scene 1: Opening Hook — dark studio room tension + low sub swell
-  0.35  (F021)  lens power servo activation
-  1.10  (F066)  REC indicator tone
-  2.25  (F135)  optical iris push-through whoosh
-  2.50  (F150)  Scene 2: World of Entertainment — 120 BPM broadcast pulse starts
-  3.40  (F204)  clapperboard whip-in whoosh
-  3.95  (F237)  acoustic clapperboard slate snap
-  5.20  (F312)  transitional studio air sweep
-  5.85  (F351)  Scene 3: Podcast Atmosphere — condenser mic warm thump + groove deepens
-  8.00  (F480)  Scene 4: Brand Anticipation — drums drop to spacious tension swell
-  9.20  (F552)  harmonic riser & rhythmic tension build
- 11.00  (F660)  Scene 5 Stage A: BRAND IMPACT (ደማቅ ፖድካስት reveal) + metallic shimmer
- 12.60  (F756)  Stage B: restrained resolution chime + signature hold fade to 15.0s
+Timeline (seconds, 60fps => frame = s*60). Mirrors src/timing.ts EV:
+  0.00  (F000)  Scene 1: Opening Hook — dark obsidian room air + low D1 sub swell
+  0.30  (F018)  lensPower — optical servo activation
+  1.05  (F063)  recOn — REC indicator tally tone
+  1.95  (F117)  optical iris portal pass-through whoosh
+  2.00  (F120)  hookPush — warm aperture portal impact into set
+  2.40  (F144)  Scene 2: World of Entertainment — 100 BPM groove & 35mm transport ticks
+  3.50  (F210)  clapIn — clapperboard swing-in whoosh
+  4.20  (F252)  clap — crisp acoustic clapperboard snap on Beat 7.0
+  4.90  (F294)  boomWipe — directional boom-arm foreground wipe sweep
+  5.70  (F342)  mic — condenser mic warm thump + studio melodic deepening
+  7.80  (F468)  Scene 4: Brand Anticipation — drums thin to spacious harmonic suspension + waveform swells
+  9.20  (F552)  riserStart — ascending harmonic riser (9.20s -> 10.65s) + tightening snare ticks
+ 10.65  (F639)  vacuum — crisp 150ms inhalation dip prior to climax
+ 10.80  (F648)  brandImpact — UNIFIED CLIMAX (ደማቅ ፖድካስት reveal) on Beat 18.0 + metallic shimmer
+ 12.40  (F744)  finalAccent — Stage B brushed specular sweep + warm resolution chime to 15.0s
 """
 import os
 import wave
@@ -85,41 +87,41 @@ def noise(d):
 
 
 # ---------------------------------------------------------------- one-shots
-def kick(d=0.35):
+def kick(d=0.38):
     tt = t(d)
-    f = 44 + 105 * np.exp(-tt * 28)
+    f = 42 + 110 * np.exp(-tt * 27)
     ph = 2 * np.pi * np.cumsum(f) / SR
-    body = np.sin(ph) * np.exp(-tt * 9)
-    click = fast_hp(noise(d), 2400) * np.exp(-tt * 120) * 0.22
+    body = np.sin(ph) * np.exp(-tt * 8.5)
+    click = fast_hp(noise(d), 2200) * np.exp(-tt * 115) * 0.22
     return fade(body + click, 0.001, 0.02)
 
 
 def snare(d=0.22):
     tt = t(d)
-    n = fast_bp(noise(d), 1400, 8500) * np.exp(-tt * 22)
-    tone = np.sin(2 * np.pi * 188 * tt) * np.exp(-tt * 30) * 0.45
+    n = fast_bp(noise(d), 1400, 8200) * np.exp(-tt * 22)
+    tone = np.sin(2 * np.pi * 186 * tt) * np.exp(-tt * 30) * 0.45
     return fade(n * 0.78 + tone, 0.001, 0.02)
 
 
 def hat(d=0.06):
-    return fade(fast_hp(noise(d), 7200) * np.exp(-t(d) * 72), 0.0005, 0.01) * 0.46
+    return fade(fast_hp(noise(d), 7200) * np.exp(-t(d) * 72), 0.0005, 0.01) * 0.44
 
 
 def film_tick(d=0.03):
     """Crisp mechanical 35mm sprocket / shutter tick."""
     tt = t(d)
-    n = fast_bp(noise(d), 2200, 6800) * np.exp(-tt * 150)
-    return fade(n * 0.35, 0.0004, 0.006)
+    n = fast_bp(noise(d), 2200, 6800) * np.exp(-tt * 155)
+    return fade(n * 0.34, 0.0004, 0.006)
 
 
 def impact(d=3.2, boom=36, punch=0.75):
-    """Broadcast cinematic hit: clean sub weight + controlled air tail (no noisy harshness)."""
+    """Broadcast cinematic hit: clean sub weight + controlled air tail."""
     tt = t(d)
-    f = boom + 64 * np.exp(-tt * 7.5)
-    sub = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 1.35)
+    f = boom + 66 * np.exp(-tt * 7.8)
+    sub = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 1.32)
     burst = fast_lp(noise(d), 2400) * np.exp(-tt * 11) * punch
-    rumble = fast_lp(noise(d), 140) * np.exp(-tt * 1.7) * 0.95
-    transient = fast_hp(noise(d), 2600) * np.exp(-tt * 55) * 0.32
+    rumble = fast_lp(noise(d), 140) * np.exp(-tt * 1.75) * 0.92
+    transient = fast_hp(noise(d), 2600) * np.exp(-tt * 56) * 0.32
     return fade(sub * 1.15 + burst + rumble + transient, 0.0008, 0.35)
 
 
@@ -137,14 +139,15 @@ def whoosh(d=0.65, f0=240, f1=4800, peak=0.42):
     return fade(out * shape * peak * 2.8, 0.015, 0.06)
 
 
-def riser(d=1.8):
+def riser(d=1.45):
     tt = t(d)
     x = tt / d
-    n = fast_bp(noise(d), 600, 5600)
-    f = 146.83 * (2 ** (x * 2.5))  # D3 sweep smoothly up
-    tone = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.32
-    tone2 = np.sin(2 * np.pi * np.cumsum(f * 1.5) / SR) * 0.18
-    return fade((n * 0.40 + tone + tone2) * (x ** 2.1), 0.02, 0.006)
+    n = fast_bp(noise(d), 550, 5600)
+    f = 146.83 * (2 ** (x * 2.4))  # D3 climbing smoothly 2.4 octaves into peak
+    tone = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.34
+    tone2 = np.sin(2 * np.pi * np.cumsum(f * 1.5) / SR) * 0.19
+    # Cut tail crisply cleanly right before 10.65s breath gap
+    return fade((n * 0.38 + tone + tone2) * (x ** 2.0), 0.02, 0.025)
 
 
 def beep(f=1760, d=0.11):
@@ -154,7 +157,7 @@ def beep(f=1760, d=0.11):
 
 def clap(d=0.45):
     tt = t(d)
-    snap = fast_bp(noise(d), 900, 7200) * np.exp(-tt * 58)
+    snap = fast_bp(noise(d), 950, 7400) * np.exp(-tt * 58)
     wood = np.sin(2 * np.pi * 540 * tt) * np.exp(-tt * 62) * 0.58
     thud = np.sin(2 * np.pi * 112 * tt) * np.exp(-tt * 28) * 0.65
     return fade(snap * 1.05 + wood + thud, 0.0005, 0.05)
@@ -162,7 +165,7 @@ def clap(d=0.45):
 
 def mic_thump(d=0.45):
     tt = t(d)
-    f = 68 + 42 * np.exp(-tt * 28)
+    f = 66 + 44 * np.exp(-tt * 28)
     body = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 11)
     pop = fast_lp(noise(d), 450) * np.exp(-tt * 38) * 0.55
     return fade(body + pop, 0.001, 0.04)
@@ -178,20 +181,20 @@ def shimmer(d=2.4):
     return fade((out * 0.16 + sweep), 0.004, 0.35)
 
 
-def chime_resolve(d=2.0):
-    """Subtle clean Stage B resolution accent (no harsh crash)."""
+def chime_resolve(d=2.2):
+    """Warm Stage B resolution bell accent synchronized with brushed specular sweep."""
     tt = t(d)
     out = (
-        np.sin(2 * np.pi * 587.33 * tt) * np.exp(-tt * 1.9) * 0.45
-        + np.sin(2 * np.pi * 880.0 * tt) * np.exp(-tt * 2.2) * 0.38
-        + np.sin(2 * np.pi * 1318.51 * tt) * np.exp(-tt * 2.6) * 0.22
+        np.sin(2 * np.pi * 587.33 * tt) * np.exp(-tt * 1.8) * 0.45
+        + np.sin(2 * np.pi * 880.0 * tt) * np.exp(-tt * 2.1) * 0.38
+        + np.sin(2 * np.pi * 1318.51 * tt) * np.exp(-tt * 2.5) * 0.22
     )
-    sub = np.sin(2 * np.pi * 73.42 * tt) * np.exp(-tt * 2.5) * 0.35
+    sub = np.sin(2 * np.pi * 73.42 * tt) * np.exp(-tt * 2.4) * 0.35
     return fade(out * 0.45 + sub, 0.003, 0.4)
 
 
 def lens_power(d=1.0):
-    """Camera lens activation: smooth servo glide + gentle optical click."""
+    """Camera lens activation: smooth servo glide + gentle optical ratchet."""
     tt = t(d)
     f = 160 + 780 * (tt / d) ** 1.4
     servo = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.24 * np.sin(np.pi * np.clip(tt / d, 0, 1))
@@ -231,8 +234,8 @@ def build_sfx():
         "hook-impact": stereo_widen(impact(2.0, 40, punch=0.45)),
         "clap": stereo_widen(clap(), 6),
         "mic-thump": stereo_widen(mic_thump(), 7),
-        "riser": stereo_widen(riser(1.8), 18),
-        "brand-impact": stereo_widen(impact(3.6, 36, punch=0.68)),
+        "riser": stereo_widen(riser(1.45), 18),
+        "brand-impact": stereo_widen(impact(3.8, 36, punch=0.72)),
         "metal-shimmer": stereo_widen(shimmer(2.4), 22),
         "final-impact": stereo_widen(chime_resolve(2.2), 18),
     }
@@ -270,8 +273,8 @@ def pluck(m, d=0.5):
 def build_music():
     L = np.zeros(N)
     R = np.zeros(N)
-    bpm = 120
-    beat = 60 / bpm  # 0.5s
+    bpm = 100
+    beat = 60.0 / bpm  # 0.60s exact (36 frames @ 60fps)
 
     def add(x, at, g=1.0, pan=0.0):
         ang = (pan + 1) * np.pi / 4
@@ -279,87 +282,100 @@ def build_music():
         place(R, x, at, g * np.sin(ang) * 1.414)
 
     # D minor / Ethiopian tizita-minor colour (D F G A C)
-    # 0.00s - 2.50s (Scene 1: Hook) — low controlled sub swell & cinema darkness
-    sub = sine(36.71, 2.55) * (np.linspace(0, 1, int(SR * 2.55)) ** 1.8) * 0.45
+    # 0.00s - 2.40s (Scene 1: Hook) — dark obsidian tension + rising sub D1
+    sub = sine(36.71, 2.35) * (np.linspace(0, 1, int(SR * 2.35)) ** 1.8) * 0.46
     add(sub, 0.0, 0.78)
-    add(fast_lp(noise(2.4), 420) * (np.linspace(0, 1, int(SR * 2.4)) ** 2.6) * 0.22, 0.0, 0.9)
-    p0 = pad([50, 57, 62], 8.2, 0.65) * np.linspace(0.05, 0.95, int(SR * 8.2)) ** 1.3
-    add(p0, 0.0, 0.42)
+    add(fast_lp(noise(2.2), 420) * (np.linspace(0, 1, int(SR * 2.2)) ** 2.4) * 0.24, 0.0, 0.9)
+    p0 = pad([50, 57, 62], 7.8, 0.68) * np.linspace(0.06, 0.96, int(SR * 7.8)) ** 1.25
+    add(p0, 0.0, 0.44)
 
-    # 2.50s - 5.50s (Scene 2: World of Entertainment) — rhythmic pulse + 35mm transport ticks
-    for b in range(5, 11):  # beats at 2.5, 3.0, 3.5, 4.0, 4.5, 5.0
+    # 2.40s - 5.40s (Scene 2: World of Production) — Beats 4, 5, 6, 7 (CLAP!), 8
+    for b in range(4, 9):
         at = b * beat
-        add(kick(), at, 0.88)
-        if b % 2 == 0:
-            add(snare(), at, 0.42)
+        add(kick(), at, 0.90)
+        if b in (5, 7):
+            add(snare(), at, 0.46)
         add(hat(), at + beat / 2, 0.42, pan=0.28)
-    for k in range(20, 44):  # 16th sprocket ticks 2.5..5.5
-        at = k * beat / 4
-        add(film_tick(), at, 0.22, pan=-0.25 if k % 2 else 0.25)
+    # Crisp 35mm transport sprocket ticks cleanly spanning FilmFrames window (2.40s..3.60s)
+    for k in range(16, 25):  # 16th-note = 0.15s = 9 frames
+        add(film_tick(), k * beat / 4, 0.24, pan=-0.28 if k % 2 else 0.28)
 
-    # Bass on 8ths 2.5..8.0 following Dm - Bb - C - Dm
-    for i in range(10, 32):  # 2.50s..7.75s in 0.25s steps
+    # Warm sub bass on 8th notes 2.40s..7.65s following Dm - Bb - C - Dm
+    for i in range(8, 26):  # 2.40s..7.50s
         at = i * (beat / 2)
-        root = [38, 38, 34, 36][((i - 10) // 4) % 4]
-        x = np.sin(2 * np.pi * midi(root) * t(0.22)) * np.exp(-t(0.22) * 6.5)
-        add(fade(x, 0.002, 0.03), at, 0.50)
+        root = [38, 38, 34, 36][((i - 8) // 4) % 4]
+        x = np.sin(2 * np.pi * midi(root) * t(0.26)) * np.exp(-t(0.26) * 6.0)
+        add(fade(x, 0.002, 0.03), at, 0.52)
 
-    # 5.50s - 8.00s (Scene 3: Podcast Atmosphere) — warmer groove + subtle melodic motif
-    for b in range(11, 16):  # beats 5.5, 6.0, 6.5, 7.0, 7.5
+    # 5.40s - 7.80s (Scene 3: Podcast Atmosphere) — Beats 9..12 warmer groove + melodic motif
+    for b in range(9, 13):
         at = b * beat
-        add(kick(), at, 0.82)
+        add(kick(), at, 0.84)
         if b % 2 == 1:
             add(snare(), at, 0.48)
         add(hat(), at + beat / 2, 0.38, pan=0.3)
-        add(hat(0.04), at + beat / 4, 0.14, pan=-0.3)
+        add(hat(0.04), at + beat / 4, 0.15, pan=-0.3)
 
     scale = [62, 65, 67, 69, 72, 74, 77, 79]
     patt_s3 = [0, 2, 3, 2, 4, 3, 2, 0]
-    for idx, step in enumerate(range(22, 32)):  # 5.50s..7.75s
+    for idx, step in enumerate(range(18, 26)):  # 5.40s..7.50s
         at = step * (beat / 2)
         m = scale[patt_s3[idx % len(patt_s3)]]
-        add(pluck(m, 0.36), at, 0.26, pan=-0.3 if idx % 2 else 0.3)
+        add(pluck(m, 0.38), at, 0.28, pan=-0.3 if idx % 2 else 0.3)
 
-    # 8.00s - 11.00s (Scene 4: Brand Anticipation) — drums thin to spacious tension & build toward 11.0s
+    # 7.80s - 10.65s (Scene 4: Brand Anticipation) — spacious chordal surge matching animated soundwaves
     anticipation_chords = [
-        (8.0, [50, 57, 62, 65], 1.5),   # Dm
-        (9.5, [46, 53, 58, 62], 1.55),  # Bb
+        (7.80, [50, 57, 62, 65], 1.45),   # Dm wave awakening
+        (9.20, [46, 53, 58, 62], 1.45),   # Bb riser intensification
     ]
     for at, ch, dur_c in anticipation_chords:
-        swell = pad(ch, dur_c, 1.15) * np.linspace(0.35, 1.0, int(SR * dur_c)) ** 1.2
-        add(swell, at, 0.62)
-    # Minimal anticipation pulse (8.0..10.5)
-    for b in [16, 18, 20, 21]:
-        add(kick(), b * beat, 0.65)
-    # Eighth-note accelerating tension ticks 9.75..10.875
+        swell = pad(ch, dur_c, 1.2) * np.linspace(0.32, 1.0, int(SR * dur_c)) ** 1.15
+        add(swell, at, 0.64)
+    for b in [13, 14, 15, 16]:  # 7.80, 8.40, 9.00, 9.60 sparse heartbeat anchor kicks
+        add(kick(), b * beat, 0.68)
+    # Crisp accelerating tension snare ticks 9.45s..10.575s stopping clean before the 150ms inhalation vacuum
     for i in range(4):
-        add(snare(), 9.75 + i * 0.25, 0.28 + i * 0.08)
-    for i in range(6):
-        add(snare(), 10.25 + i * 0.125, 0.42 + i * 0.07)
+        add(snare(), 9.45 + i * 0.22, 0.30 + i * 0.08)
+    for i in range(4):
+        add(snare(), 10.22 + i * 0.10, 0.44 + i * 0.08)
 
-    # 11.00s - 15.00s (Scene 5: Signature Brand Reveal — Stage A Impact + Stage B Resolve)
-    # Confident broadcast downbeat groove (11.00s - 12.60s = beats 22, 23, 24)
-    for b in [22, 23, 24]:
+    # Crisp 150ms tension vacuum duck (10.65s..10.79s) right before the 10.80s brand eruption
+    v0, v1 = int(10.65 * SR), int(10.795 * SR)
+    duck = np.ones(v1 - v0)
+    duck[:int(0.03 * SR)] = np.linspace(1.0, 0.14, int(0.03 * SR))
+    duck[int(0.03 * SR):] = 0.14
+    L[v0:v1] *= duck
+    R[v0:v1] *= duck
+
+    # 10.80s - 15.00s (Scene 5: Signature Brand Reveal — Beat 18 Impact -> Beat 21 Stage B Resolve)
+    for b in [18, 19, 20]:  # 10.80, 11.40, 12.00 confident broadcast beats
         at = b * beat
-        add(kick(0.42), at, 0.96)
-        if b == 23:
-            add(snare(), at, 0.55)
+        add(kick(0.44), at, 0.96)
+        if b == 19:
+            add(snare(), at, 0.56)
         add(hat(), at + beat / 2, 0.36, pan=0.3)
 
-    # Resonant signature chord progression (11.0 -> 15.0)
-    sig_1 = pad([38, 50, 57, 62, 65, 69], 1.7, 1.8) * np.hanning(int(SR * 1.7)) ** 0.25
-    add(sig_1, 11.0, 0.72)
+    # Monumental Stage A signature chord (10.80s -> 12.60s)
+    sig_1 = pad([38, 50, 57, 62, 65, 69], 1.85, 1.85) * np.hanning(int(SR * 1.85)) ** 0.24
+    add(sig_1, 10.80, 0.76)
 
-    # Heroic D-minor pentatonic fanfare motif over Stage A (11.00..12.60)
-    hero_notes = [(11.00, 62, 0.45), (11.25, 65, 0.35), (11.50, 69, 0.45), (11.75, 74, 0.55), (12.125, 72, 0.45), (12.60, 74, 1.6)]
+    # Heroic D-minor pentatonic fanfare motif over Stage A (10.80..12.40)
+    hero_notes = [
+        (10.80, 62, 0.45),
+        (11.10, 65, 0.35),
+        (11.40, 69, 0.45),
+        (11.70, 74, 0.55),
+        (12.05, 72, 0.45),
+        (12.40, 74, 1.8),
+    ]
     for at, note, nd in hero_notes:
-        add(pluck(note, nd), at, 0.36, pan=0.15)
+        add(pluck(note, nd), at, 0.38, pan=0.14)
 
-    # Stage B (12.60s - 15.00s): warm grounded sustain that settles naturally
-    final = pad([38, 50, 57, 62, 69], 2.4, 1.45) * np.exp(-t(2.4) * 0.75)
-    add(final, 12.60, 0.78)
-    add(sine(36.71, 2.4) * np.exp(-t(2.4) * 1.0) * 0.55, 12.60, 0.85)
-    add(shimmer(2.2), 11.02, 0.28)
+    # Stage B (12.40s - 15.00s): warm grounded sustain settling cleanly into final hold
+    final = pad([38, 50, 57, 62, 69], 2.6, 1.48) * np.exp(-t(2.6) * 0.72)
+    add(final, 12.40, 0.80)
+    add(sine(36.71, 2.6) * np.exp(-t(2.6) * 0.95) * 0.55, 12.40, 0.85)
+    add(shimmer(2.2), 10.82, 0.28)
 
     # Stereo M/S polish
     mid = (L + R) / 2
@@ -376,18 +392,18 @@ def build_music():
 
 # (sfx name, frame @60fps, gain). Mirrors src/timing.ts EV.
 EVENTS = [
-    ("lens-power", 21, 0.52),     # 0.35s
-    ("rec-beep", 66, 0.42),       # 1.10s
-    ("whoosh-1", 132, 0.45),      # 2.20s iris rush
-    ("hook-impact", 138, 0.55),   # 2.30s controlled optical push
-    ("whoosh-1", 200, 0.42),      # 3.33s clapper whip in
-    ("clap", 237, 0.85),          # 3.95s slate snap
-    ("whoosh-1", 312, 0.36),      # 5.20s -> podcast desk
-    ("mic-thump", 351, 0.75),     # 5.85s studio mic presence
-    ("riser", 552, 0.65),         # 9.20s -> 11.00s anticipation riser
-    ("brand-impact", 660, 0.92),  # 11.00s Stage A title reveal
-    ("metal-shimmer", 663, 0.65), # 11.05s metallic sheen
-    ("final-impact", 756, 0.58),  # 12.60s Stage B restrained hold resolve
+    ("lens-power", 18, 0.52),     # 0.30s
+    ("rec-beep", 63, 0.42),       # 1.05s
+    ("whoosh-1", 114, 0.46),      # 1.90s optical portal pass
+    ("hook-impact", 120, 0.54),   # 2.00s push through iris onto set
+    ("whoosh-1", 208, 0.44),      # 3.47s clapper swing in
+    ("clap", 252, 0.88),          # 4.20s crisp slate snap
+    ("whoosh-1", 294, 0.42),      # 4.90s boom-arm foreground wipe
+    ("mic-thump", 342, 0.78),     # 5.70s studio mic hero arrival
+    ("riser", 552, 0.68),         # 9.20s -> 10.65s riser into vacuum
+    ("brand-impact", 648, 0.94),  # 10.80s unified title climax
+    ("metal-shimmer", 650, 0.66), # 10.83s metallic sheen
+    ("final-impact", 744, 0.60),  # 12.40s Stage B brushed sweep resolve
 ]
 
 

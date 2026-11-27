@@ -43,7 +43,7 @@ export const ShockRing: React.FC<{ frame: number; at: number; dur?: number; x?: 
 }) => {
   const p = prog(frame, at, dur, (t) => 1 - Math.pow(1 - t, 3));
   if (frame < at || p >= 1) return null;
-  const r = 40 + p * maxR;
+  const r = 44 + p * maxR;
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
       <svg width={1920} height={1080}>

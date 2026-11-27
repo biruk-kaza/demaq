@@ -5,96 +5,136 @@ import { Backdrop, Bloom } from "../components/CinematicLighting";
 import { FilmFrames } from "../components/FilmFrames";
 import { Clapperboard } from "../components/Clapperboard";
 import { ParticleSystem } from "../components/ParticleSystem";
-import { Flash, Whip } from "../components/SceneTransitions";
+import { Flash } from "../components/SceneTransitions";
 import { PHASE, EV } from "../timing";
 import { C, inExpo, inOutCubic, outExpo, prog, shake } from "../styles/theme";
 
-const STRIP_H = 420;
-
 /**
- * PHASE 2 (2.50s - 5.77s @ 60fps): World of Entertainment.
- * 35mm production film strip emerges from the lens iris, hands off via whip-pan
- * into the BTS cinema rig + clapperboard slam, then drops cleanly away to wipe in Scene 3.
+ * PHASE 2 (1.97s - 5.70s @ 60fps): World of Entertainment.
+ * Revealed straight through Scene 1's opening iris portal:
+ *  - Beat 2A (118..226): Behind-the-scenes cinema rig environment + large-format 35mm film gate rolling horizontally.
+ *  - Beat 2B (210..338): Clapperboard enters smoothly in 3D space, snaps crisp at F252 (4.20s), takes a warm tungsten key sweep,
+ *    then pivots to -21deg matching the podcast microphone boom arm and performs a clean diagonal foreground wipe into Scene 3.
  */
 export const EntertainmentMontage: React.FC = () => {
   const f = useAbsFrame(PHASE.montage.from);
 
-  // Beat A: 35mm strip (150 - 226)
-  const aIn = prog(f, 150, 14, outExpo);
-  const aOut = prog(f, 198, 22, inExpo);
-  const stripOffset = (f - 150) * 24 * (1 - 0.35 * prog(f, 150, 68));
+  // Behind-the-scenes camera set sits vividly illuminated right inside the opening iris portal
+  const rigPan = -48 * prog(f, 120, 175, inOutCubic);
+  const rigScale = 1.06 + 0.06 * prog(f, 120, 175, inOutCubic);
 
-  // Beat B: cinema rig atmosphere + clapperboard slam (202 - 332)
-  const bP = prog(f, EV.clapIn, 26);
-  const bOut = prog(f, 304, 24, inExpo);
-  // Subtle anticipation lift (-30 -> -34 deg) before the crisp snap at EV.clap (237)
-  const lift = -30 - 4 * prog(f, 214, 12, inOutCubic);
-  const close = 34 * prog(f, EV.clap - 11, 11, inExpo);
-  const dClap = (f - EV.clap) * 0.5; // normalized to 30Hz physics
-  const recoil = dClap >= 0 ? -2.8 * Math.exp(-dClap * 0.55) : 0;
-  const arm = lift + close + recoil;
-  const bShake = shake(f, EV.clap, 7, 0.34);
+  // Beat 2A: 35mm strip slides purposefully along the production gate, then pulls into upper-depth bokeh as Slate arrives
+  const stripOffset = (f - 118) * 19;
+  const stripPushBack = prog(f, 200, 38, inOutCubic);
+  const stripOpacity = prog(f, 120, 16, outExpo) * (1 - prog(f, 212, 24, inOutCubic));
+  const stripScale = 1.0 - 0.14 * stripPushBack;
+  const stripY = -95 * stripPushBack;
 
-  // Fade the Montage dark base away as Clapperboard clears so PodcastAtmosphere behind it reveals cleanly
-  const bgFade = 1 - prog(f, 321, 16, inOutCubic);
+  // Beat 2B: Dimensional Clapperboard entry -> Snap at EV.clap (F252) -> Key Light Sweep -> Diagonal Boom Wipe (F294..338)
+  const clapInP = prog(f, EV.clapIn, 32, outExpo);
+  const boomWipeP = prog(f, EV.boomWipe, 44, inOutCubic);
+
+  // Smooth entry curve from lower-right into right-weighted hero framing
+  const enterX = (1 - clapInP) * 620;
+  const enterY = (1 - clapInP) * 260;
+  const enterRot = -14 + clapInP * 9; // lands at -5 deg
+
+  // Diagonal boom-arm wipe exit: tilts to -21deg matching studio-mic-desk.jpg boom arm and exits left-downward
+  const wipeRot = -5 - boomWipeP * 16; // -5 deg -> -21 deg
+  const wipeX = -boomWipeP * 1480;
+  const wipeY = boomWipeP * 420;
+  const wipeScale = (0.94 + 0.06 * clapInP) + boomWipeP * 0.48;
+
+  // Clapper jaw physics (anticipation cock -32 -> -37 deg, crisp slam at F252, damped 1-bounce recoil)
+  const cock = -32 - 5 * prog(f, EV.clap - 22, 12, inOutCubic);
+  const close = 37 * prog(f, EV.clap - 10, 10, inExpo);
+  const dClap = (f - EV.clap) * 0.5;
+  const recoil = dClap >= 0 ? -2.4 * Math.exp(-dClap * 0.58) : 0;
+  const arm = cock + close + recoil;
+  const impactShake = shake(f, EV.clap, 6, 0.36);
+
+  // Diagonal tungsten sheen passing cleanly over slate between snap and wipe (F258..F296)
+  const slateSheen = prog(f, EV.clap + 4, 38, inOutCubic);
+
+  // Clean diagonal edge mask moving across screen synchronized behind the sweeping clapperboard,
+  // exposing crystal-clear Scene 3 (PodcastAtmosphere) behind the wiping edge (zero dark gap!)
+  const clipLeftX = Math.round(135 - boomWipeP * 175); // sweeps cleanly from 135% to -40% across frame
+  const revealPolygon =
+    boomWipeP > 0.005
+      ? `polygon(0% 0%, ${clipLeftX}% 0%, ${clipLeftX - 24}% 100%, 0% 100%)`
+      : undefined;
 
   return (
     <AbsoluteFill style={{ pointerEvents: "none" }}>
-      <AbsoluteFill style={{ background: C.black, opacity: bgFade }}>
-        <Backdrop warmth={0.18 + 0.14 * prog(f, 210, 80)} glowY={50} grainSeed={4} />
-        <ParticleSystem frame={f} count={20} seed={21} drift={0.42} opacity={0.34 * bgFade} />
-      </AbsoluteFill>
+      {/* Masked Production Stage layer: wipes diagonally clean off to reveal bright Podcast Studio behind slate */}
+      <AbsoluteFill style={{ clipPath: revealPolygon }}>
+        <AbsoluteFill style={{ background: C.black }}>
+          <Backdrop warmth={0.28 + 0.12 * prog(f, 120, 90)} glowY={48} grainSeed={4} />
+        </AbsoluteFill>
 
-      {/* Beat A: 35mm cinema strip */}
-      {f < 226 && (
+        {/* Behind-the-scenes cinema rig backdrop (well-lit, warm tungsten studio key, never muddy!) */}
         <AbsoluteFill
           style={{
-            opacity: aIn * (1 - aOut),
-            transform: `translateX(${-aOut * 1450}px) scale(${1.04 - 0.04 * aIn})`,
-            filter: aOut > 0.02 ? `blur(${aOut * 14}px)` : undefined,
+            opacity: 0.54 + 0.14 * prog(f, 130, 60),
+            transform: `translateX(${rigPan}px) scale(${rigScale})`,
+            transformOrigin: "55% 48%",
           }}
         >
-          <div style={{ position: "absolute", top: (1080 - STRIP_H) / 2, left: 0 }}>
-            <FilmFrames offset={stripOffset} frameH={STRIP_H - 120} frameW={520} />
-          </div>
-          <AbsoluteFill style={{ background: "linear-gradient(90deg, #000 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 82%, #000 100%)" }} />
-        </AbsoluteFill>
-      )}
-
-      {/* Beat B: BTS cinema rig backdrop + crisp clapperboard slam */}
-      {f >= 200 && f < 336 && (
-        <AbsoluteFill style={{ transform: `translate(${bShake.x}px, ${bShake.y}px) rotate(${bShake.r}deg)` }}>
+          <Img
+            src={staticFile("assets/images/references/cinema-camera-rig.jpg")}
+            style={{
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              objectPosition: "52% 46%",
+              filter: `contrast(1.08) saturate(0.86) brightness(0.82) ${clapInP > 0.2 ? `blur(${clapInP * 4.5}px)` : ""}`,
+            }}
+          />
           <AbsoluteFill
             style={{
-              opacity: 0.28 * bP * (1 - bOut) * bgFade,
-              transform: `scale(${1.06 + 0.04 * prog(f, 204, 96)}) translateX(${-prog(f, 204, 96) * 32}px)`,
+              background: "radial-gradient(ellipse at 52% 48%, rgba(8,7,6,0.18) 12%, rgba(5,5,7,0.82) 92%)",
+            }}
+          />
+        </AbsoluteFill>
+
+        <Bloom x={960} y={520} r={620} opacity={0.14 + (dClap >= 0 ? 0.18 * Math.exp(-dClap * 0.24) : 0)} color={C.amber} />
+
+        {/* Beat 2A: Large-format angled 35mm cinema strip */}
+        {stripOpacity > 0.005 && (
+          <AbsoluteFill
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: stripOpacity,
+              transform: `translateY(${stripY}px) scale(${stripScale}) rotate(-2.5deg)`,
+              filter: stripPushBack > 0.05 ? `blur(${stripPushBack * 8}px)` : undefined,
             }}
           >
-            <Img src={staticFile("assets/images/references/cinema-camera-rig.jpg")} style={{ width: "100%", height: "100%", objectFit: "cover", filter: "saturate(0.76) contrast(1.08)" }} />
-            <AbsoluteFill style={{ background: "radial-gradient(ellipse at center, rgba(5,5,7,0.35) 0%, rgba(5,5,7,0.92) 80%)" }} />
+            <FilmFrames offset={stripOffset} frameW={620} frameH={360} count={5} />
           </AbsoluteFill>
+        )}
 
-          <Whip p={bP} dir={-1} distance={1500}>
-            <AbsoluteFill
-              style={{
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: 1 - bOut,
-                transform: `translateY(${bOut * 580}px) scale(${1 - bOut * 0.2})`,
-                filter: bOut > 0.02 ? `blur(${bOut * 15}px)` : undefined,
-              }}
-            >
-              <div style={{ transform: "rotate(-3.5deg)", filter: "drop-shadow(0 36px 54px rgba(0,0,0,0.85))" }}>
-                <Clapperboard width={940} armAngle={arm} />
-              </div>
-            </AbsoluteFill>
-          </Whip>
-          <Bloom x={960} y={540} r={520} opacity={dClap >= 0 ? 0.22 * Math.exp(-dClap * 0.22) : 0} />
+        <ParticleSystem frame={f} count={20} seed={21} drift={0.38} opacity={0.34} />
+      </AbsoluteFill>
+
+      {/* Foreground Clapperboard layer stays above the wipe seam so it acts as the physical wiping cutter */}
+      {f >= EV.clapIn - 4 && f < 340 && (
+        <AbsoluteFill
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: Math.min(1, clapInP * 2.4) * (1 - prog(f, 326, 12, inExpo)),
+            transform: `translate(${enterX + wipeX + impactShake.x}px, ${enterY + wipeY + impactShake.y}px) scale(${wipeScale}) rotate(${enterRot + wipeRot + impactShake.r}deg)`,
+            filter: boomWipeP > 0.08 ? `blur(${boomWipeP * 6}px) drop-shadow(0 36px 56px rgba(0,0,0,0.85))` : "drop-shadow(0 36px 56px rgba(0,0,0,0.85))",
+          }}
+        >
+          <Clapperboard width={920} armAngle={arm} sheen={slateSheen} />
         </AbsoluteFill>
       )}
 
-      <Flash frame={f} at={EV.clapIn} dur={8} strength={0.04} color={C.goldHi} />
-      <Flash frame={f} at={EV.clap} dur={12} strength={0.12} />
+      <Flash frame={f} at={EV.clap} dur={12} strength={0.11} color={C.goldHi} />
     </AbsoluteFill>
   );
 };

@@ -6,62 +6,94 @@ import { CameraLens } from "../components/CameraLens";
 import { ParticleSystem } from "../components/ParticleSystem";
 import { Flash } from "../components/SceneTransitions";
 import { PHASE, EV } from "../timing";
-import { C, inOutCubic, outExpo, prog } from "../styles/theme";
+import { C, inExpo, inOutCubic, outExpo, prog } from "../styles/theme";
 
 /**
- * PHASE 1 (0.00s - 2.80s @ 60fps): Dead-center close-up of a cinema lens.
- * Smooth mechanical ring activation, concentric glass reflection sweep, REC indicator,
- * purposeful weightful dolly push, and optical iris rush into Scene 2.
+ * PHASE 1 (0.00s - 2.70s @ 60fps): Dead-center close-up of a cinema prime lens.
+ * Warm obsidian optics (no blue glare), mechanical iris activation, crimson REC tally,
+ * and a true optical portal dolly where the dilating iris clears open directly onto Scene 2's set.
  */
 export const OpeningHook: React.FC = () => {
   const f = useAbsFrame(PHASE.hook.from);
 
-  const fadeIn = 0.45 + 0.55 * prog(f, 0, 28, outExpo);
-  const open = 0.14 + 0.78 * prog(f, EV.lensPower - 6, 62, inOutCubic);
-  const refl = interpolate(f, [18, 108], [-0.15, 1.15], {
+  const fadeIn = 0.42 + 0.58 * prog(f, 0, 26, outExpo);
+  // Mechanical iris opens gently on lensPower, then widens clear off edge during hookPush
+  const openBase = 0.12 + 0.72 * prog(f, EV.lensPower - 4, 62, inOutCubic);
+  const openFull = openBase + 0.36 * prog(f, EV.hookPush - 8, 28, inOutCubic);
+
+  const refl = interpolate(f, [14, 102], [-0.15, 1.15], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
     easing: inOutCubic,
   });
-  const flare = 0.24 * prog(f, 28, 56, outExpo) * (1 - prog(f, 114, 24));
+  const flare = 0.24 * prog(f, 24, 48, outExpo) * (1 - prog(f, 106, 22));
 
-  // Dead-center dolly push (no lateral shake so optical barrel alignment never drifts off-center)
+  // Smooth dead-center dolly push + accelerated pass through the dilated lens filter ring
   const push = 0.92 + 0.16 * prog(f, 0, EV.hookPush, (t) => 1 - Math.pow(1 - t, 2));
-  const through = 1 + 6.8 * prog(f, EV.hookPush, 24, inOutCubic);
-  const exitFade = 1 - prog(f, 150, 18, inOutCubic);
+  const pass = 1 + 5.6 * prog(f, EV.hookPush, 34, inExpo);
+  const lensScale = push * pass;
+
+  // Center lens aperture opens transparently (`portalOpen`) right as Scene 2 starts at F118,
+  // while the outer obsidian surround masks out smoothly once the brass ring exceeds 16:9 corners.
+  const portalOpen = prog(f, EV.hookPush - 2, 22, inOutCubic);
+  const surroundFade = 1 - prog(f, EV.hookPush + 16, 20, inOutCubic);
 
   const recOn = f >= EV.recOn;
   const recPulse = recOn ? 0.8 + 0.2 * Math.sin((f - EV.recOn) * 0.24) : 0;
-  const vf = prog(f, EV.recOn - 12, 20, outExpo);
+  const vf = prog(f, EV.recOn - 10, 18, outExpo);
+  const streakW = 340 + prog(f, 36, 66, outExpo) * 1160;
 
-  const streakW = 320 + prog(f, 40, 72, outExpo) * 1160;
+  // Pixel radius of the clear aperture hole around screen center matching <CameraLens size={920} /> (inner r=236/1000 * 920 = 217px)
+  const holeR = Math.round(217 * lensScale);
 
   return (
-    <AbsoluteFill style={{ background: C.black, opacity: exitFade }}>
-      <Backdrop warmth={0.08 + 0.12 * prog(f, 20, 80)} glowY={50} grainSeed={3} />
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      {/* Obsidian surround outside the clear lens portal (lets Scene 2 shine inside the iris!) */}
+      <AbsoluteFill
+        style={{
+          opacity: surroundFade,
+          WebkitMaskImage:
+            portalOpen > 0.01
+              ? `radial-gradient(circle at 50% 50%, rgba(0,0,0,${1 - portalOpen}) 0px, rgba(0,0,0,${1 - portalOpen}) ${Math.max(1, holeR - 4)}px, #000 ${holeR + 4}px)`
+              : undefined,
+          maskImage:
+            portalOpen > 0.01
+              ? `radial-gradient(circle at 50% 50%, rgba(0,0,0,${1 - portalOpen}) 0px, rgba(0,0,0,${1 - portalOpen}) ${Math.max(1, holeR - 4)}px, #000 ${holeR + 4}px)`
+              : undefined,
+        }}
+      >
+        <Backdrop warmth={0.14 + 0.14 * prog(f, 18, 72)} glowY={50} grainSeed={3} />
+      </AbsoluteFill>
 
-      {/* Centered optical core */}
+      {/* Dead-center machined cinema lens barrel & iris portal */}
       <AbsoluteFill
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          opacity: fadeIn,
+          opacity: fadeIn * surroundFade,
           transformOrigin: "50% 50%",
-          transform: `scale(${push * through})`,
+          transform: `scale(${lensScale})`,
         }}
       >
-        <CameraLens size={920} aperture={open} reflection={refl} ringRotate={f * 0.42} flare={flare} />
+        <CameraLens
+          size={920}
+          aperture={openFull}
+          reflection={refl}
+          ringRotate={f * 0.42}
+          flare={flare}
+          portalOpen={portalOpen}
+        />
       </AbsoluteFill>
 
-      {/* Restrained horizontal anamorphic streak centered on optical axis */}
+      {/* Restrained horizontal anamorphic filament centered on optical axis */}
       <AbsoluteFill
         style={{
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           mixBlendMode: "screen",
-          opacity: 0.48 * prog(f, 42, 28) * (1 - prog(f, 108, 28)),
+          opacity: 0.46 * prog(f, 38, 24) * (1 - prog(f, 102, 24)),
         }}
       >
         <div
@@ -75,10 +107,10 @@ export const OpeningHook: React.FC = () => {
         />
       </AbsoluteFill>
 
-      <Bloom opacity={0.11 * prog(f, 60, 50) * (1 - prog(f, EV.hookPush, 22))} r={560} />
+      <Bloom opacity={0.12 * prog(f, 54, 42) * (1 - prog(f, EV.hookPush, 20))} r={540} />
 
-      {/* Restrained cinema viewfinder framing + crimson REC beacon */}
-      <AbsoluteFill style={{ opacity: vf * (1 - prog(f, EV.hookPush, 14)), pointerEvents: "none" }}>
+      {/* Cinema viewfinder frame marks + crimson REC beacon */}
+      <AbsoluteFill style={{ opacity: vf * (1 - prog(f, EV.hookPush + 4, 14)), pointerEvents: "none" }}>
         <svg width={1920} height={1080}>
           {[
             [90, 90, 1, 1],
@@ -93,7 +125,7 @@ export const OpeningHook: React.FC = () => {
         </svg>
       </AbsoluteFill>
 
-      <ParticleSystem frame={f} count={14} seed={5} drift={0.16} opacity={0.28 * prog(f, 24, 36)} />
+      <ParticleSystem frame={f} count={14} seed={5} drift={0.16} opacity={0.28 * prog(f, 20, 32) * surroundFade} />
       <Flash frame={f} at={EV.recOn} dur={10} strength={0.05} color={C.redGlow} />
     </AbsoluteFill>
   );
