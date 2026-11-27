@@ -23,7 +23,7 @@ export const LightSweep: React.FC<{ p: number; width?: number; opacity?: number;
           transform: `rotate(${angle}deg)`,
           background: `linear-gradient(90deg, rgba(255,255,255,0) 0%, ${color} 50%, rgba(255,255,255,0) 100%)`,
           opacity,
-          filter: "blur(10px)",
+          filter: "blur(26px)",
         }}
       />
     </AbsoluteFill>

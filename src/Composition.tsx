@@ -1,30 +1,42 @@
 import React from "react";
 import { AbsoluteFill, Sequence } from "remotion";
-import { loadFonts } from "./fonts";
+import { useEthiopicFonts } from "./fonts";
 import { AudioTrack } from "./audio/AudioTrack";
 import { OpeningHook } from "./scenes/OpeningHook";
 import { EntertainmentMontage } from "./scenes/EntertainmentMontage";
+import { PodcastAtmosphere } from "./scenes/PodcastAtmosphere";
+import { BrandAnticipation } from "./scenes/BrandAnticipation";
 import { BrandReveal } from "./scenes/BrandReveal";
 import { FinalIdentity } from "./scenes/FinalIdentity";
 import { PHASE } from "./timing";
 import { C } from "./styles/theme";
 
-loadFonts();
-
-export const DemaqIntro: React.FC = () => (
-  <AbsoluteFill style={{ background: C.black }}>
-    <Sequence from={PHASE.montage.from} durationInFrames={PHASE.montage.dur} name="Phase 2: Entertainment Montage">
+export const DemaqIntro: React.FC = () => {
+  useEthiopicFonts();
+  return (
+    <AbsoluteFill style={{ background: C.black }}>
+    {/* Scene 3 sits beneath Scene 2's foreground clapperboard exit so the slate wipes cleanly into the studio */}
+    <Sequence from={PHASE.podcast.from} durationInFrames={PHASE.podcast.dur} name="Scene 3: The Podcast Atmosphere">
+      <PodcastAtmosphere />
+    </Sequence>
+    {/* Scene 2 sits beneath Scene 1's iris push-through */}
+    <Sequence from={PHASE.montage.from} durationInFrames={PHASE.montage.dur} name="Scene 2: The World of Entertainment">
       <EntertainmentMontage />
     </Sequence>
-    <Sequence from={PHASE.hook.from} durationInFrames={PHASE.hook.dur} name="Phase 1: Opening Hook">
+    <Sequence from={PHASE.hook.from} durationInFrames={PHASE.hook.dur} name="Scene 1: The Cinematic Hook">
       <OpeningHook />
     </Sequence>
-    <Sequence from={PHASE.brand.from} durationInFrames={PHASE.brand.dur} name="Phase 3-4: Brand Reveal">
+    {/* Scene 4 dissolves smoothly over darkened Scene 3 tail and hands off seamlessly to Scene 5 */}
+    <Sequence from={PHASE.anticipation.from} durationInFrames={PHASE.anticipation.dur} name="Scene 4: The Brand Anticipation">
+      <BrandAnticipation />
+    </Sequence>
+    <Sequence from={PHASE.brand.from} durationInFrames={PHASE.brand.dur} name="Scene 5A: Signature Brand Reveal">
       <BrandReveal />
     </Sequence>
-    <Sequence from={PHASE.final.from} durationInFrames={PHASE.final.dur} name="Phase 4: Final Identity">
+    <Sequence from={PHASE.final.from} durationInFrames={PHASE.final.dur} name="Scene 5B: Signature Hold">
       <FinalIdentity />
     </Sequence>
     <AudioTrack />
   </AbsoluteFill>
-);
+  );
+};

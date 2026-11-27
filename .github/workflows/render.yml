@@ -8,6 +8,7 @@ on:
       - "src/**"
       - "public/**"
       - "tools/verify.mjs"
+      - "tools/generate_audio.py"
       - "package.json"
       - "package-lock.json"
       - "remotion.config.ts"
@@ -16,7 +17,7 @@ on:
 jobs:
   render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -58,10 +59,10 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
-      - name: Render (audio is pre-mixed in public/assets/audio/mix)
+      - name: Render 15s 60fps MP4 (using committed 48kHz audio mix)
         run: npm run render
 
-      - name: Verify output
+      - name: Verify output (1080p60, 15s, yuv420p, AAC 48kHz, title & loudness)
         run: npm run verify
 
       - name: Upload rendered MP4 artifact

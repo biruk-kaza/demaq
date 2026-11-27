@@ -5,8 +5,9 @@ type Props = {
   text: string;
   fontSize: number;
   weight?: 700 | 900;
-  frame: number; // absolute frame
+  frame: number; // absolute
   start: number; // frame the first glyph begins to appear
+  dur?: number; // per-glyph settle duration in frames
   stagger?: number;
   letterSpacing?: number;
   /** 0..1 light-sweep position across the whole line (outside range = off) */
@@ -35,8 +36,9 @@ const TONES = {
 
 /**
  * Metallic dimensional Ethiopic type. Each glyph (an Ethiopic syllable is a single
- * code point, so splitting by character is safe) enters with masked, perspective motion.
- * Face = gradient gold or brushed silver; back layer = extrusion; third layer = light sweep.
+ * code point, so splitting by character is safe) enters with weighted perspective motion
+ * and locks onto native flat pixels (`transform/filter/clipPath` unset) once `p >= 1`
+ * so the settled lockup never shimmers or wobbles.
  */
 export const KineticTypography: React.FC<Props> = ({
   text,
@@ -44,10 +46,11 @@ export const KineticTypography: React.FC<Props> = ({
   weight = 900,
   frame,
   start,
-  stagger = 3,
+  dur = 42,
+  stagger = 6,
   letterSpacing = 0,
   sweep = -1,
-  sweepStrength = 0.9,
+  sweepStrength = 0.55,
   tone = "gold",
   depth = 12,
 }) => {
@@ -55,10 +58,14 @@ export const KineticTypography: React.FC<Props> = ({
   const chars = Array.from(text);
   const n = chars.length;
   const extrude = Array.from({ length: depth }, (_, i) => `0 ${i + 1}px 0 ${i < depth * 0.5 ? palette.base : palette.edge}`).join(", ");
+  const sweepActive = sweep > -0.25 && sweep < 1.25;
+
   return (
     <div style={{ display: "flex", justifyContent: "center", perspective: 1400, fontFamily: FONT, fontWeight: weight, fontSize, lineHeight: 1.08 }}>
       {chars.map((ch, i) => {
-        const p = prog(frame, start + i * stagger, 26, outExpo);
+        const p = prog(frame, start + i * stagger, dur, outExpo);
+        const settled = p >= 0.999;
+        const blurPx = p < 0.85 ? ((0.85 - p) / 0.85) * 8 : 0;
         const pos = sweep * (n + 2) - 1 - i;
         const bgx = (100 * (1.5 - pos)) / 2;
         const common: React.CSSProperties = { letterSpacing, whiteSpace: "pre" };
@@ -68,11 +75,13 @@ export const KineticTypography: React.FC<Props> = ({
             style={{
               position: "relative",
               display: "inline-block",
-              opacity: p,
-              transform: `translateY(${(1 - p) * 90}px) scale(${1 + (1 - p) * 0.28}) rotateX(${(1 - p) * -65}deg)`,
+              opacity: settled ? 1 : p,
+              transform: settled
+                ? undefined
+                : `translateY(${(1 - p) * 76}px) scale(${1 + (1 - p) * 0.22}) rotateX(${(1 - p) * -55}deg)`,
               transformOrigin: "50% 100%",
-              filter: p < 1 ? `blur(${(1 - p) * 10}px)` : undefined,
-              clipPath: `inset(-40px -40px ${-60 + (1 - p) * 140}px -40px)`,
+              filter: blurPx > 0.05 ? `blur(${blurPx}px)` : undefined,
+              clipPath: settled ? undefined : `inset(-40px -40px ${-60 + (1 - p) * 140}px -40px)`,
             }}
           >
             {/* extrusion + glow */}
@@ -80,7 +89,7 @@ export const KineticTypography: React.FC<Props> = ({
               style={{
                 ...common,
                 color: palette.base,
-                textShadow: `${extrude}, 0 ${depth + 14}px 28px rgba(0,0,0,0.88), 0 0 48px ${palette.glow}${0.28 * p})`,
+                textShadow: `${extrude}, 0 ${depth + 14}px 28px rgba(0,0,0,0.88), 0 0 44px ${palette.glow}${0.26 * (settled ? 1 : p)})`,
               }}
             >
               {ch}
@@ -101,16 +110,16 @@ export const KineticTypography: React.FC<Props> = ({
             >
               {ch}
             </span>
-            {/* light sweep */}
-            {sweep > -0.5 && sweep < 1.5 && (
+            {/* subtle wide light sweep */}
+            {sweepActive && (
               <span
                 style={{
                   ...common,
                   position: "absolute",
                   left: 0,
                   top: 0,
-                  backgroundImage: `linear-gradient(100deg, rgba(255,255,255,0) 38%, rgba(255,255,255,${sweepStrength}) 50%, rgba(255,255,255,0) 62%)`,
-                  backgroundSize: "300% 100%",
+                  backgroundImage: `linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(255,246,216,${sweepStrength}) 50%, rgba(255,255,255,0) 70%)`,
+                  backgroundSize: "320% 100%",
                   backgroundRepeat: "no-repeat",
                   backgroundPosition: `${bgx}% 0%`,
                   WebkitBackgroundClip: "text",

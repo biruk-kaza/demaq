@@ -1,22 +1,28 @@
-// Single source of truth for the edit. Keep in sync with tools/generate_audio.py (EVENTS).
-export const FPS = 30;
-export const DURATION = 360; // 12.0s
+// Single source of truth for the edit @ 60 FPS (15.0s = 900 frames).
+// Keep synchronized with EVENTS in tools/generate_audio.py.
+export const FPS = 60;
+export const DURATION = 900; // 15.0s
 
 export const PHASE = {
-  hook: { from: 0, dur: 66 }, // 0.0 - 2.2s (overlaps montage by 6f for the push-through)
-  montage: { from: 60, dur: 96 }, // 2.0 - 5.2s
-  brand: { from: 150, dur: 210 }, // 5.0 - 12.0s (title persists to final frame)
-  final: { from: 270, dur: 90 }, // 9.0 - 12.0s
+  hook: { from: 0, dur: 168 },           // 0.00s - 2.80s (iris push-through overlaps montage)
+  montage: { from: 150, dur: 196 },      // 2.50s - 5.77s (film strip + clapperboard slam)
+  podcast: { from: 321, dur: 171 },      // 5.35s - 8.20s (warm studio microphone push)
+  anticipation: { from: 474, dur: 192 }, // 7.90s - 11.10s (charcoal-gold build & ring convergence)
+  brand: { from: 660, dur: 240 },        // 11.00s - 15.00s (signature reveal & rock-steady hold)
+  final: { from: 756, dur: 144 },        // 12.60s - 15.00s (Stage B metallic sweep & final resolve)
 } as const;
 
-// Audio-visual sync points (frames)
+// Audio-visual sync points (60fps frames)
 export const EV = {
-  lensPower: 13,
-  recOn: 33,
-  hookImpact: 55,
-  clapIn: 72,
-  clap: 90,
-  mic: 120,
-  brandImpact: 150,
-  finalImpact: 270,
+  lensPower: 21,      // 0.35s
+  recOn: 66,          // 1.10s
+  hookPush: 138,      // 2.30s
+  clapIn: 204,        // 3.40s
+  clap: 237,          // 3.95s
+  micIn: 324,         // 5.40s
+  mic: 351,           // 5.85s
+  anticipation: 480,  // 8.00s
+  riserStart: 552,    // 9.20s
+  brandImpact: 660,   // 11.00s (Stage A impact)
+  finalAccent: 756,   // 12.60s (Stage B light sweep + hold settle)
 } as const;

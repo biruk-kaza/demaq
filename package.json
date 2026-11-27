@@ -5,7 +5,7 @@
   "scripts": {
     "audio": "python3 tools/generate_audio.py",
     "dev": "remotion studio",
-    "render": "remotion render DemaqIntro output/demaq-podcast-intro.mp4 --codec=h264 --audio-codec=aac",
+    "render": "remotion render DemaqIntro output/demaq-podcast-intro.mp4 --codec=h264 --audio-codec=aac --pixel-format=yuv420p",
     "still": "remotion still DemaqIntro",
     "verify": "node tools/verify.mjs"
   },

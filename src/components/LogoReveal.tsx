@@ -1,15 +1,15 @@
 import React from "react";
 import { AbsoluteFill } from "remotion";
-import { C, outExpo, prog } from "../styles/theme";
+import { C, inOutCubic, outExpo, prog } from "../styles/theme";
 import { KineticTypography } from "./KineticTypography";
 
 export const TITLE_LINE_1 = "ደማቅ";
 export const TITLE_LINE_2 = "ፖድካስት";
 
 type Props = {
-  frame: number; // absolute
-  start: number; // frame the reveal begins (brand impact)
-  /** absolute frame the final underline + second sweep begins */
+  frame: number; // absolute @ 60fps
+  start: number; // EV.brandImpact (660)
+  /** Stage B resolve & light sweep frame (756) */
   finalAt: number;
 };
 
@@ -18,9 +18,8 @@ const FX1 = 1590;
 const FY0 = 150;
 const FY1 = 930;
 const L = 108; // bracket arm length
-const WAVE_BARS = [10, 18, 28, 16, 10]; // symmetrical subtle acoustic bar heights
+const WAVE_BARS = [10, 18, 28, 16, 10];
 
-/** Corner bracket path, drawn from the corner outward. */
 const bracket = (x: number, y: number, sx: number, sy: number) =>
   `M ${x} ${y + sy * L} L ${x} ${y} L ${x + sx * L} ${y}`;
 
@@ -44,14 +43,18 @@ const Diamonds: React.FC<{ cx: number; y: number; p: number; n?: number }> = ({ 
   );
 };
 
-/** The signature lockup: bracketed film-frame, two-tone dimensional Ethiopic title, subtle waveform & ornaments. */
+/**
+ * The signature lockup: bracketed film-frame, two-tone dimensional Ethiopic title, subtle waveform & ornaments.
+ * Stage A (660..744): brackets draw and title enters with weighted perspective settle.
+ * Stage B (756..899): geometry & title stay completely locked while underline waveform resolves and a gentle golden sweep passes cleanly.
+ */
 export const LogoReveal: React.FC<Props> = ({ frame, start, finalAt }) => {
-  const frameP = prog(frame, start + 2, 34, outExpo);
-  const latticeP = prog(frame, start + 30, 34, outExpo);
-  const lineP = prog(frame, finalAt + 4, 30, outExpo);
-  const sweep1 = prog(frame, start + 50, 36, (x) => x);
-  const sweep2 = prog(frame, finalAt + 2, 42, (x) => x);
-  const sweep = frame < finalAt ? (sweep1 > 0 && sweep1 < 1 ? sweep1 : -1) : sweep2 > 0 && sweep2 < 1 ? sweep2 : -1;
+  const frameP = prog(frame, start + 4, 58, outExpo);
+  const latticeP = prog(frame, start + 44, 54, outExpo);
+  const lineP = prog(frame, finalAt - 6, 48, outExpo);
+  // Single restrained golden specular sweep right as Stage B settles (12.66s..13.80s)
+  const sweepRaw = prog(frame, finalAt + 4, 68, inOutCubic);
+  const sweep = sweepRaw > 0 && sweepRaw < 1 ? sweepRaw : -1;
   const dash = 1 - frameP;
 
   return (
@@ -66,12 +69,10 @@ export const LogoReveal: React.FC<Props> = ({ frame, start, finalAt }) => {
           ].map((d, i) => (
             <path key={i} d={d} pathLength={1} strokeDasharray={1} strokeDashoffset={dash} stroke={C.gold} strokeWidth={4} opacity={0.9} />
           ))}
-          {/* hairline frame, drawn from the top-centre outward */}
           <rect x={FX0} y={FY0} width={FX1 - FX0} height={FY1 - FY0} pathLength={1} strokeDasharray={1} strokeDashoffset={dash} stroke={C.silverMid} strokeWidth={1.25} opacity={0.28} />
         </g>
         <Diamonds cx={960} y={FY0} p={latticeP} />
         <Diamonds cx={960} y={FY1} p={latticeP} />
-        {/* final underline with subtle symmetrical broadcast waveform ticks */}
         <g opacity={lineP}>
           <line x1={960 - 430 * lineP} x2={960 - 82} y1={812} y2={812} stroke={C.gold} strokeWidth={2.5} opacity={0.9} />
           <line x1={960 + 82} x2={960 + 430 * lineP} y1={812} y2={812} stroke={C.gold} strokeWidth={2.5} opacity={0.9} />
@@ -91,9 +92,9 @@ export const LogoReveal: React.FC<Props> = ({ frame, start, finalAt }) => {
 
       <AbsoluteFill style={{ alignItems: "center", justifyContent: "center", paddingBottom: 70 }}>
         <div style={{ marginTop: -36 }}>
-          <KineticTypography text={TITLE_LINE_1} fontSize={340} frame={frame} start={start + 6} stagger={4} sweep={sweep} tone="gold" depth={12} />
+          <KineticTypography text={TITLE_LINE_1} fontSize={340} frame={frame} start={start + 8} dur={42} stagger={7} sweep={sweep} sweepStrength={0.48} tone="gold" depth={12} />
           <div style={{ marginTop: 6 }}>
-            <KineticTypography text={TITLE_LINE_2} fontSize={184} weight={900} frame={frame} start={start + 20} stagger={3} letterSpacing={12} sweep={sweep} sweepStrength={0.75} tone="silver" depth={8} />
+            <KineticTypography text={TITLE_LINE_2} fontSize={184} weight={900} frame={frame} start={start + 24} dur={40} stagger={5} letterSpacing={12} sweep={sweep} sweepStrength={0.40} tone="silver" depth={8} />
           </div>
         </div>
       </AbsoluteFill>

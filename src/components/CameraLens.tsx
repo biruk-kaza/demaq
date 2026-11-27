@@ -49,12 +49,12 @@ export const CameraLens: React.FC<Props> = ({ size, aperture, reflection, ringRo
   return (
     <svg width={size} height={size} viewBox="-500 -500 1000 1000" style={{ overflow: "visible" }}>
       <defs>
-        <radialGradient id="barrel" cx="50%" cy="40%" r="60%">
+        <radialGradient id="barrel" cx="50%" cy="50%" r="55%">
           <stop offset="0" stopColor="#2b2b31" />
           <stop offset="0.7" stopColor="#101013" />
           <stop offset="1" stopColor="#050506" />
         </radialGradient>
-        <radialGradient id="glass" cx="42%" cy="38%" r="70%">
+        <radialGradient id="glass" cx="50%" cy="50%" r="65%">
           <stop offset="0" stopColor="#0a1220" />
           <stop offset="0.5" stopColor="#04070e" />
           <stop offset="1" stopColor="#010204" />
@@ -118,10 +118,10 @@ export const CameraLens: React.FC<Props> = ({ size, aperture, reflection, ringRo
         <g>{blades}</g>
         {/* deep pupil vignette inside the iris */}
         <circle r={238} fill="url(#glass)" opacity={0.42} />
-        {/* soft anti-reflective optical coating reflections */}
-        <ellipse cx={-72} cy={-96} rx={145} ry={64} fill="url(#coatAmber)" transform="rotate(-28 -72 -96)" />
-        <ellipse cx={86} cy={96} rx={115} ry={50} fill="url(#coatRed)" transform="rotate(-28 86 96)" />
-        <circle cx={-30} cy={-24} r={168} fill="url(#coatBlue)" />
+        {/* soft anti-reflective optical coating reflections (concentric pupil coating stays dead center) */}
+        <ellipse cx={-68} cy={-88} rx={138} ry={58} fill="url(#coatAmber)" transform="rotate(-28 -68 -88)" />
+        <ellipse cx={68} cy={88} rx={118} ry={50} fill="url(#coatRed)" transform="rotate(-28 68 88)" />
+        <circle cx={0} cy={0} r={176} fill="url(#coatBlue)" />
         <path d="M -185 -90 A 210 210 0 0 1 -65 -195" fill="none" stroke="#fff6dc" strokeWidth={3} strokeLinecap="round" opacity={0.28} />
         <rect x={refX - 60} y={-300} width={120} height={600} fill="url(#streak)" transform={`skewX(-22) translate(${0} 0)`} opacity={reflection > -0.1 && reflection < 1.1 ? 1 : 0} />
       </g>

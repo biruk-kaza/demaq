@@ -14,9 +14,9 @@ export const Backdrop: React.FC<{ warmth?: number; glowY?: number; grainSeed?: n
         background: `radial-gradient(ellipse 70% 60% at 50% ${glowY}%, rgba(224,176,74,${warmth * 0.55}) 0%, rgba(120,70,20,${warmth * 0.25}) 38%, rgba(10,10,12,0) 72%), radial-gradient(ellipse at 50% 50%, ${C.charcoal} 0%, ${C.ink} 55%, ${C.black} 100%)`,
       }}
     />
-    <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, mixBlendMode: "overlay", opacity: 0.16 }}>
+    <svg width="100%" height="100%" style={{ position: "absolute", inset: 0, mixBlendMode: "overlay", opacity: 0.12 }}>
       <filter id={`grain${grainSeed}`}>
-        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed={grainSeed} stitchTiles="stitch" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="1" seed={grainSeed} stitchTiles="stitch" />
         <feColorMatrix type="saturate" values="0" />
       </filter>
       <rect width="100%" height="100%" filter={`url(#grain${grainSeed})`} />
@@ -39,7 +39,7 @@ export const LightCones: React.FC<{ intensity: number; spread?: number; color?: 
     </g>
   );
   return (
-    <AbsoluteFill style={{ pointerEvents: "none", mixBlendMode: "screen", opacity: intensity * 0.32 }}>
+    <AbsoluteFill style={{ pointerEvents: "none", mixBlendMode: "screen", opacity: intensity * 0.22 }}>
       <svg width={1920} height={1080} style={{ position: "absolute", inset: 0 }}>
         <defs>
           <linearGradient id="coneGrad" x1="0" y1="0" x2="0" y2="1">

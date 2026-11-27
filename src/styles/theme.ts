@@ -1,4 +1,5 @@
 import { Easing, interpolate } from "remotion";
+import { FPS } from "../timing";
 
 export const C = {
   black: "#050505",
@@ -50,14 +51,19 @@ export const rng = (seed: number) => {
   };
 };
 
-/** Deterministic camera shake that decays after `at`. */
-export const shake = (frame: number, at: number, amp = 14, decay = 0.22) => {
-  const d = frame - at;
-  if (d < 0) return { x: 0, y: 0, r: 0 };
+/**
+ * Deterministic camera shake normalized to real time (FPS-independent physics).
+ * `decay` stays authored on a 30Hz reference timebase so physical decay duration is identical at 60fps.
+ */
+export const shake = (frame: number, at: number, amp = 10, decay = 0.24) => {
+  const raw = frame - at;
+  if (raw < 0) return { x: 0, y: 0, r: 0 };
+  const d = raw * (30 / FPS);
   const k = Math.exp(-d * decay) * amp;
+  if (k < 0.05) return { x: 0, y: 0, r: 0 };
   return {
     x: Math.sin(d * 2.9) * k,
     y: Math.cos(d * 3.7) * k * 0.7,
-    r: Math.sin(d * 2.1) * k * 0.04,
+    r: Math.sin(d * 2.1) * k * 0.035,
   };
 };
