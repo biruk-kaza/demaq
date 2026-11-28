@@ -67,8 +67,6 @@ if (ffprobeBin) {
     fps = parseFloat(vidM[5]);
     frameCount = Math.round(dur * fps);
   }
-// frameCount is exact when ffprobe was available, approximate (derived from dur*fps) otherwise
-const frameCountApprox = !ffprobeBin;
   const audM = /Audio:\s*(\w+)[^,]*,\s*(\d+)\s*Hz,\s*(stereo|mono|[\d.]+ch)/.exec(stderr);
   if (audM) {
     aCodec = audM[1]; aSampleRate = parseInt(audM[2]);
@@ -76,6 +74,9 @@ const frameCountApprox = !ffprobeBin;
   }
   console.log(`  [probe via ffmpeg -i stderr: ${dur.toFixed(3)}s, ${width}x${height}, ${fps}fps, ${vCodec}, ${pixFmt}]`);
 }
+
+// frameCount is exact when ffprobe was available, approximate (derived from dur*fps) otherwise
+const frameCountApprox = !ffprobeBin;
 
 // ── Stream checks ───────────────────────────────────────────────────────────
 check("Resolution 1920x1080 (or 3840x2160)", (width === 1920 && height === 1080) || (width === 3840 && height === 2160), `${width}x${height}`);
