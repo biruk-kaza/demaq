@@ -1,69 +1,56 @@
-import { Easing, interpolate } from "remotion";
-import { FPS } from "../timing";
+/**
+ * Luminous Low-Key Luxury Color System for "ደማቅ" (Bright / Vivid / Brilliant).
+ * Warm obsidian base + cool indigo corner shadows vs sculpted 6-stop 24k gold & warm ivory.
+ */
+export const PALETTE = {
+  // Never pure #000/#060606
+  baseBlack: "#0B0907",
+  indigoShadow: "#0D1220",
 
-export const C = {
-  black: "#050505",
-  ink: "#0b0b0d",
-  charcoal: "#17171a",
-  steel: "#2a2a30",
-  goldHi: "#fff1bf",
-  gold: "#e0b04a",
-  goldMid: "#c4922c",
-  goldDeep: "#7d5614",
-  silverHi: "#ffffff",
-  silver: "#dce1ea",
-  silverMid: "#a6b0bf",
-  silverDeep: "#4a5260",
-  amber: "#ff9a2e",
-  red: "#e5262b",
-  redGlow: "#ff3b3f",
-  white: "#fff9ec",
+  // 6-stop real metallic gold ramp (for softbox reflection tuning & highlights)
+  goldStops: ["#FFF1C2", "#F0C766", "#D9A23A", "#B07A1C", "#6E4A0F", "#2E1E05"] as const,
+  goldHighlight: "#FFF1C2",
+  goldLight: "#F0C766",
+  goldMid: "#D9A23A",
+  goldDeep: "#B07A1C",
+  goldDark: "#6E4A0F",
+  goldCoreShadow: "#2E1E05",
+
+  // Subtitle satin ceramic (never chrome or cool silver)
+  ivory: "#EFE6D2",
+
+  // Bloom (#E8A33D screen blend)
+  bloom: "#E8A33D",
+
+  // Accent (#E03A2F ONLY for ON AIR light & one Shot 1 flicker)
+  onAirRed: "#E03A2F",
 } as const;
 
-export const FONT = `"Demaq Ethiopic", "Noto Sans Ethiopic", sans-serif`;
+export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 
-export const outExpo = Easing.bezier(0.16, 1, 0.3, 1);
-export const inOutCubic = Easing.bezier(0.65, 0, 0.35, 1);
-export const inExpo = Easing.bezier(0.7, 0, 0.84, 0);
-
-/** Clamped 0..1 progress between [start, start+dur] with optional easing. */
-export const prog = (
-  frame: number,
-  start: number,
-  dur: number,
-  easing: (t: number) => number = (t) => t,
-) =>
-  interpolate(frame, [start, start + dur], [0, 1], {
-    extrapolateLeft: "clamp",
-    extrapolateRight: "clamp",
-    easing,
-  });
-
-/** Deterministic PRNG (mulberry32). */
-export const rng = (seed: number) => {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+export const smoothstep = (e0: number, e1: number, x: number): number => {
+  const t = clamp01((x - e0) / (e1 - e0));
+  return t * t * (3 - 2 * t);
 };
 
-/**
- * Deterministic camera shake normalized to real time (FPS-independent physics).
- * `decay` stays authored on a 30Hz reference timebase so physical decay duration is identical at 60fps.
- */
-export const shake = (frame: number, at: number, amp = 10, decay = 0.24) => {
-  const raw = frame - at;
-  if (raw < 0) return { x: 0, y: 0, r: 0 };
-  const d = raw * (30 / FPS);
-  const k = Math.exp(-d * decay) * amp;
-  if (k < 0.05) return { x: 0, y: 0, r: 0 };
-  return {
-    x: Math.sin(d * 2.9) * k,
-    y: Math.cos(d * 3.7) * k * 0.7,
-    r: Math.sin(d * 2.1) * k * 0.035,
-  };
+export const easeOutCubic = (t: number): number => 1 - Math.pow(1 - clamp01(t), 3);
+export const easeOutExpo = (t: number): number => {
+  const c = clamp01(t);
+  return c >= 1 ? 1 : 1 - Math.pow(2, -10 * c);
 };
+export const easeInCubic = (t: number): number => Math.pow(clamp01(t), 3);
+export const easeInQuart = (t: number): number => Math.pow(clamp01(t), 4);
+export const easeInOutCubic = (t: number): number => {
+  const c = clamp01(t);
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+};
+
+/** Damped spring overshoot settle (physical mass: anticipation -> overshoot -> settle). */
+export const easeOutBack = (t: number, s = 1.35): number => {
+  const c = clamp01(t) - 1;
+  return 1 + (s + 1) * c * c * c + s * c * c;
+};
+
+/** Unit time progress in [tStart, tEnd]. */
+export const spanT = (t: number, tStart: number, tEnd: number): number =>
+  clamp01((t - tStart) / Math.max(1e-6, tEnd - tStart));

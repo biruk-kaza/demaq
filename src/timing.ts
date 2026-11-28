@@ -1,28 +1,35 @@
-// Single source of truth for the edit @ 60 FPS (15.0s = 900 frames).
-// Synchronized frame-for-frame with custom foley & score in tools/generate_audio.py.
-export const FPS = 60;
-export const DURATION = 900; // 15.0s
+// Single source of truth for the 8.000s 4K 30fps master (and optional 15s trailer cut).
+// Hard-locked to the 120 BPM grid (1 beat = 0.500s = 15 frames @ 30fps; 1/16 = 0.125s; 1/32 = 0.0625s).
+export const FPS = 30;
+export const WIDTH = 3840;
+export const HEIGHT = 2160;
+export const DURATION = 240; // 8.000s exact @ 30fps (frames 0..239)
+export const TRAILER_DURATION = 450; // 15.000s optional trailer cut (extends Shot 1 + Lockup only)
 
-export const PHASE = {
-  hook: { from: 0, dur: 162 },           // 0.00s - 2.70s (lens inspection -> optical portal focus pull into set)
-  montage: { from: 118, dur: 222 },      // 1.97s - 5.67s (35mm cinema gate -> 3D tilted slate -> R-to-L whip pan)
-  podcast: { from: 282, dur: 222 },      // 4.70s - 8.40s (matched lateral camera settle -> warm studio push -> chiaroscuro morph)
-  anticipation: { from: 456, dur: 204 }, // 7.60s - 11.00s (acoustic frequency waves & lens reticle accelerating into F648 core)
-  brand: { from: 648, dur: 252 },        // 10.80s - 15.00s (unified optical focus-lock reveal & rock-steady hold)
-  final: { from: 744, dur: 156 },        // 12.40s - 15.00s (Stage B silk specular sheen & natural broadcast tail)
-} as const;
+export const BPM = 120;
+export const BEAT_SEC = 60 / BPM; // 0.500s
 
-// Explicit visual-audio sync points (60fps frames)
-export const EV = {
-  lensPower: 17,      // 0.28s geared iris mechanical unlock
-  recOn: 63,          // 1.05s viewfinder frame lock + REC tally
-  hookPush: 116,      // 1.93s weighted dolly push through dilated glass portal
-  clapIn: 200,        // 3.33s 3D clapperboard rises cleanly into camera space
-  clap: 248,          // 4.13s crisp acoustic studio slate snap
-  boomWipe: 284,      // 4.73s directional whip pan & soft optical light wipe into studio
-  mic: 344,           // 5.73s studio microphone settle & gentle acoustic breath
-  anticipation: 468,  // 7.80s frequency filaments emerge from studio core
-  riserStart: 546,    // 9.10s accelerating optical lock & string crescendo
-  brandImpact: 648,   // 10.80s unified ደማቅ ፖድካስት optical focus lock
-  finalAccent: 744,   // 12.40s restrained champagne specular sweep & resolve
+/** Exact event timestamps in seconds (continuous evaluation supports sub-frame hits & 180-deg shutter blur). */
+export const TIME = {
+  hookStart: 0.0,
+  shot1Beat2: 0.5,
+  shot1LedFlicker: 0.42, // single brief subtle #E03A2F flicker inside Shot 1
+  diveStart: 1.2, // F36: 15-frame accelerating dive through mic grille opening
+  diveEnd: 1.7, // F51: circular match-cut onto thin gold ring
+  convergeEnd: 2.3667, // F71: ring & waveforms collapse to blinding point
+  holdEnd: 2.5, // F75: end of 4-frame vacuum hold (2.37s - 2.50s)
+  flash: 2.5, // F75: FLASH FRAME + sub-bass boom + 'ደ' ignition
+  glyph1: 2.5, // ደ
+  glyph2: 2.625, // ማ (1/16 note stagger)
+  glyph3: 2.75, // ቅ (1/16 note stagger)
+  decorFollow: 2.78, // aperture ring, minimal corner ticks & 3-depth dust follow AFTER glyphs start
+  subStart: 3.0, // ፖድካስት warm ivory 1/32-note stagger starts
+  subStep: 0.0625, // 1/32 note = 0.0625s
+  legibleBy: 3.7, // full name crisp and completely legible by 3.70s
+  sweepStart: 4.5, // single specular sweep across 3D bevel
+  sweepEnd: 5.5,
+  onAir: 6.0, // small red ON AIR indicator switches on with soft glow + quiet ping
+  finalHit: 7.2, // designed final audio hit + glow flare
+  cutBlack: 7.9667, // F239 final beat frame hard cut to black right into 8.000s boundary
+  totalSec: 8.0,
 } as const;
