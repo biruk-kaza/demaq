@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "audio": "python3 tools/generate_audio.py",
+    "audio": "node tools/generate_audio.mjs",
     "dev": "remotion studio",
-    "render": "remotion render DemaqIntro output/demaq-podcast-intro.mp4 --codec=h264 --audio-codec=aac --pixel-format=yuv420p",
+    "render": "remotion render DemaqIntro output/demaq-podcast-intro.mp4 --codec=h264 --audio-codec=aac --pixel-format=yuv420p --crf=14 --timeout=120000",
+    "render4k": "remotion render DemaqIntro4K output/demaq-podcast-intro-4k.mp4 --codec=h264 --audio-codec=aac --pixel-format=yuv420p --crf=14 --timeout=120000",
     "still": "remotion still DemaqIntro",
     "verify": "node tools/verify.mjs"
   },

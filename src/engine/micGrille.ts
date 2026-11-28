@@ -6,10 +6,6 @@ export type MicGrilleRig = {
   dispose: () => void;
 };
 
-/**
- * Generates an indexed cylindrical tube segment mesh along a 3D point polyline
- * and appends it cleanly into flat vertex/normal/uv/index arrays (single drawcall!).
- */
 const appendTube = (
   pts: THREE.Vector3[],
   radius: number,
@@ -33,7 +29,6 @@ const appendTube = (
     else tangent.subVectors(pts[i + 1], pts[i - 1]);
     tangent.normalize();
 
-    // Parallel frame relative to Z-axis dome normal for clean twist-free UV/normals
     binormal.crossVectors(tangent, up);
     if (binormal.lengthSq() < 1e-6) binormal.set(1, 0, 0);
     else binormal.normalize();
@@ -67,12 +62,13 @@ const appendTube = (
 };
 
 /**
- * Builds an authentic multi-depth 3D dynamic microphone capsule grille:
- *  - Interlaced sinusoidal warp & weft metallic wire lattice (true cylindrical 3D weave)
- *  - Central machined 24k-gold & dark-gunmetal beveled circular acoustic aperture bezel
- *  - Secondary recessed fine metallic gauze & dark acoustic baffle chamber for true parallax
- *  - Single physical voice-pressure ripple & radiant gold wave propagation in GPU vertex/fragment shaders
- *  - One tiny #E03A2F micro status LED flicker on the outer housing flange
+ * Photoreal multi-depth 3D dynamic microphone capsule grille:
+ *  - Dark matte charcoal acoustic scrim liner behind woven metal wires (blocks background bleed!)
+ *  - Precision socketed woven metallic mesh dome with 120 BPM acoustic pulse displacement shader
+ *  - Machined CNC 24k-gold & dark anodized gunmetal circular aperture collar (match-cut source!)
+ *  - 12-blade recessed dark titanium phase-plug turbine throat for unmistakable Z-parallax
+ *  - Sharp luminous golden voice pulse wave ring inside the dark transducer cavity
+ *  - One micro crimson #E03A2F status LED pocket inside Shot 1
  */
 export const createMicGrilleRig = (
   metalMaps: { roughnessMap: THREE.DataTexture; bumpMap: THREE.DataTexture },
@@ -84,7 +80,7 @@ export const createMicGrilleRig = (
   const domeRadius = 3.45;
   const portInnerR = 0.62;
   const portOuterR = 0.80;
-  const maxSpan = 3.10;
+  const maxSpan = 3.12;
 
   const domeZ = (x: number, y: number): number => {
     const r2 = x * x + y * y;
@@ -92,16 +88,16 @@ export const createMicGrilleRig = (
     return Math.sqrt(inside) - domeRadius + 0.14;
   };
 
-  // 1) Woven 3D cylindrical metal wire dome geometry (warp + weft strands ending cleanly at circular bezel collar)
+  // 1) Woven 3D cylindrical metal mesh ending cleanly INSIDE portOuterR collar seat
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
 
-  const pitch = 0.165;
-  const lineCount = 18; // -lineCount..+lineCount fills full 4K macro frame cleanly!
-  const sampleStep = 0.045;
-  const wireRadius = 0.024;
+  const pitch = 0.175;
+  const lineCount = 16;
+  const sampleStep = 0.058;
+  const wireRadius = 0.025;
   const weaveAmp = 0.020;
 
   const buildDirection = (isWarp: boolean) => {
@@ -112,7 +108,7 @@ export const createMicGrilleRig = (
       let segment: THREE.Vector3[] = [];
       const flushSeg = () => {
         if (segment.length >= 4) {
-          appendTube(segment, wireRadius, 8, positions, normals, uvs, indices, idx * 0.37);
+          appendTube(segment, wireRadius, 6, positions, normals, uvs, indices, idx * 0.37);
         }
         segment = [];
       };
@@ -126,12 +122,12 @@ export const createMicGrilleRig = (
         const y = isWarp ? fixed : v;
         const r = Math.hypot(x, y);
 
-        if (r < portOuterR - 0.05) {
+        // Terminate cleanly inside outer bezel seat (r = portOuterR - 0.04 -> hidden under collar rim!)
+        if (r < portOuterR - 0.04) {
           flushSeg();
           continue;
         }
 
-        // Sinusoidal over/under alternating interlock phase!
         const phaseAlong = (v / pitch) * Math.PI;
         const sign = idx % 2 === 0 ? 1 : -1;
         const offset = (isWarp ? 1 : -1) * sign * Math.cos(phaseAlong) * weaveAmp;
@@ -154,103 +150,139 @@ export const createMicGrilleRig = (
 
   const rippleUniforms = {
     uTime: { value: 0 },
-    uPulse1: { value: 1.0 },
-    uPulse2: { value: 0.0 },
   };
 
   const wireMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color("#131722"),
+    color: new THREE.Color("#141926"),
     metalness: 0.96,
-    roughness: 0.22,
+    roughness: 0.24,
     roughnessMap: metalMaps.roughnessMap,
     bumpMap: metalMaps.bumpMap,
     bumpScale: 0.0028,
-    envMapIntensity: 1.45,
-    clearcoat: 0.30,
+    envMapIntensity: 1.38,
+    clearcoat: 0.32,
     clearcoatRoughness: 0.16,
   });
 
   wireMat.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = rippleUniforms.uTime;
-    shader.uniforms.uPulse1 = rippleUniforms.uPulse1;
-    shader.uniforms.uPulse2 = rippleUniforms.uPulse2;
 
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         `#include <common>
         uniform float uTime;
-        varying float vPulseWave;
-        varying float vRadial;`,
+        varying float vPulseWave;`,
       )
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
         float rDist = length(transformed.xy);
-        vRadial = rDist;
-        // Tight focused acoustic pulse wave crest visible on Frame 1 (r ~ 1.15) + Beat 1 (0.50s)
-        float w1Center = 1.15 + uTime * 2.25;
-        float w1 = exp(-pow((rDist - w1Center) / 0.11, 2.0)) * cos((rDist - w1Center) * 18.0) * (1.0 - smoothstep(0.60, 1.30, uTime));
-        float w2Center = 0.78 + max(0.0, uTime - 0.48) * 2.40;
-        float w2 = exp(-pow((rDist - w2Center) / 0.10, 2.0)) * cos((rDist - w2Center) * 20.0) * smoothstep(0.42, 0.52, uTime) * (1.0 - smoothstep(1.05, 1.55, uTime));
-        float waveDisp = (w1 * 0.056 + w2 * 0.044);
+        // Repeating 120 BPM acoustic pulse waves radiating across woven mesh from F0 -> F210 (0..3.50s)
+        float waveDisp = 0.0;
+        float glowAcc = 0.0;
+        // Pulse 0 active RIGHT on Frame 1 (t=0.0 -> r=1.18), plus beats at 0.5, 1.0, 2.0, 3.0s
+        for (int k = 0; k < 5; k++) {
+          float tBeat = k == 0 ? -0.14 : (k == 1 ? 0.50 : (k == 2 ? 1.00 : (k == 3 ? 2.00 : 3.00)));
+          float dt = uTime - tBeat;
+          if (dt >= 0.0 && dt < 1.35) {
+            float cR = 0.78 + dt * 2.25;
+            float env = smoothstep(0.0, 0.05, dt) * (1.0 - smoothstep(0.45, 1.30, dt));
+            float w = exp(-pow((rDist - cR) / 0.11, 2.0));
+            waveDisp += w * cos((rDist - cR) * 18.0) * env * 0.048;
+            glowAcc += exp(-pow((rDist - cR) / 0.09, 2.0)) * env * 0.92;
+          }
+        }
         transformed.z += waveDisp;
-        vPulseWave = max(0.0, exp(-pow((rDist - w1Center) / 0.095, 2.0)) * (1.0 - smoothstep(0.60, 1.35, uTime)) * 1.05
-                      + exp(-pow((rDist - w2Center) / 0.09, 2.0)) * smoothstep(0.42, 0.52, uTime) * (1.0 - smoothstep(1.05, 1.55, uTime)) * 0.85);`,
+        vPulseWave = glowAcc;`,
       );
 
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
-        varying float vPulseWave;
-        varying float vRadial;`,
+        varying float vPulseWave;`,
       )
       .replace(
         "#include <emissivemap_fragment>",
         `#include <emissivemap_fragment>
-        // Razor-narrow molten gold voice wave crest leaving woven gunmetal steel dark & tactile!
-        vec3 pulseCol = mix(vec3(0.72, 0.38, 0.05), vec3(1.0, 0.88, 0.50), clamp(vPulseWave, 0.0, 1.0));
-        totalEmissiveRadiance += pulseCol * pow(vPulseWave, 1.8) * 0.88;`,
+        vec3 pulseCol = mix(vec3(0.75, 0.42, 0.08), vec3(1.0, 0.90, 0.56), clamp(vPulseWave, 0.0, 1.0));
+        totalEmissiveRadiance += pulseCol * pow(clamp(vPulseWave, 0.0, 1.4), 1.65) * 0.92;`,
       );
   };
   materials.push(wireMat);
-
   const wireMesh = new THREE.Mesh(wireGeo, wireMat);
   root.add(wireMesh);
 
-  // 2) Precision CNC-Machined Central Gold & Gunmetal Circular Aperture Collar (Match-Cut Element!)
+  // 1b) Dark Acoustic Charcoal Scrim Backing Dome + Outer Anodized Microphone Shroud Ring
+  // Prevents background fog from leaking between wires and gives authentic studio hardware silhouette!
+  const scrimProfile: THREE.Vector2[] = [];
+  for (let i = 0; i <= 20; i++) {
+    const r = portOuterR - 0.02 + (i / 20) * (maxSpan - portOuterR + 0.06);
+    scrimProfile.push(new THREE.Vector2(r, domeZ(r, 0) - 0.09));
+  }
+  scrimProfile.push(new THREE.Vector2(3.85, domeZ(maxSpan, 0) - 0.42));
+  const scrimGeo = new THREE.LatheGeometry(scrimProfile, 72);
+  scrimGeo.rotateX(Math.PI / 2);
+  geometries.push(scrimGeo);
+
+  const scrimMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color("#07080C"),
+    metalness: 0.15,
+    roughness: 0.92,
+    envMapIntensity: 0.35,
+    side: THREE.DoubleSide,
+  });
+  materials.push(scrimMat);
+  const scrimMesh = new THREE.Mesh(scrimGeo, scrimMat);
+  root.add(scrimMesh);
+
+  // Outer machined gunmetal body shroud framing edge of dome
+  const bodyRingGeo = new THREE.TorusGeometry(3.05, 0.18, 16, 96);
+  geometries.push(bodyRingGeo);
+  const darkMetalMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color("#161922"),
+    metalness: 0.92,
+    roughness: 0.32,
+    roughnessMap: metalMaps.roughnessMap,
+    envMapIntensity: 1.15,
+  });
+  materials.push(darkMetalMat);
+  const bodyRing = new THREE.Mesh(bodyRingGeo, darkMetalMat);
+  bodyRing.position.z = domeZ(3.05, 0) - 0.02;
+  root.add(bodyRing);
+
+  // 2) Precision CNC-Machined Central 24k Gold Circular Aperture Collar (Match-Cut Element!)
   const collarProfile: THREE.Vector2[] = [
-    new THREE.Vector2(portInnerR - 0.005, -0.52), // deep inner acoustic barrel wall
+    new THREE.Vector2(portInnerR - 0.004, -0.58),
     new THREE.Vector2(portInnerR, -0.02),
-    new THREE.Vector2(portInnerR + 0.032, 0.145), // crisp bright inner gold bevel edge!
-    new THREE.Vector2(portOuterR - 0.045, 0.155), // brushed face land
-    new THREE.Vector2(portOuterR, 0.095), // outer step chamfer
-    new THREE.Vector2(portOuterR, -0.22),
+    new THREE.Vector2(portInnerR + 0.032, 0.145),
+    new THREE.Vector2(portOuterR - 0.042, 0.155),
+    new THREE.Vector2(portOuterR + 0.02, 0.095),
+    new THREE.Vector2(portOuterR + 0.02, -0.18),
   ];
   const collarGeo = new THREE.LatheGeometry(collarProfile, 96);
-  collarGeo.rotateX(Math.PI / 2); // Lathe revolves around Y -> align axis to +Z
+  collarGeo.rotateX(Math.PI / 2);
   geometries.push(collarGeo);
 
   const collarMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color("#E2AF48"),
+    color: new THREE.Color("#D9A23A"),
     metalness: 1.0,
     roughness: 0.17,
     roughnessMap: metalMaps.roughnessMap,
     bumpMap: metalMaps.bumpMap,
     bumpScale: 0.0018,
-    envMapIntensity: 1.65,
+    envMapIntensity: 1.55,
     clearcoat: 0.35,
     clearcoatRoughness: 0.12,
     emissive: new THREE.Color("#F0C766"),
-    emissiveIntensity: 0.18,
+    emissiveIntensity: 0.12,
   });
   materials.push(collarMat);
   const collarMesh = new THREE.Mesh(collarGeo, collarMat);
   root.add(collarMesh);
 
-  // Inner ultra-bright chamfer ring accent facing the dive camera (matches the floating gold ring!)
-  const innerRimGeo = new THREE.TorusGeometry(portInnerR + 0.015, 0.014, 20, 96);
+  const innerRimGeo = new THREE.TorusGeometry(portInnerR + 0.015, 0.014, 18, 96);
   geometries.push(innerRimGeo);
   const innerRimMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color("#FFF1C2"),
@@ -258,73 +290,76 @@ export const createMicGrilleRig = (
     roughness: 0.14,
     envMapIntensity: 1.65,
     emissive: new THREE.Color("#E8A33D"),
-    emissiveIntensity: 0.25,
+    emissiveIntensity: 0.22,
   });
   materials.push(innerRimMat);
   const innerRimMesh = new THREE.Mesh(innerRimGeo, innerRimMat);
   innerRimMesh.position.set(0, 0, 0.13);
   root.add(innerRimMesh);
 
-  // Dark anodized gunmetal secondary retaining bezel framing the gold collar
-  const outerHousingGeo = new THREE.TorusGeometry(portOuterR + 0.04, 0.042, 20, 96);
+  const outerHousingGeo = new THREE.TorusGeometry(portOuterR + 0.04, 0.044, 18, 96);
   geometries.push(outerHousingGeo);
-  const darkMetalMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color("#181B24"),
-    metalness: 0.92,
-    roughness: 0.32,
-    roughnessMap: metalMaps.roughnessMap,
-    envMapIntensity: 1.15,
-  });
-  materials.push(darkMetalMat);
   const outerHousingMesh = new THREE.Mesh(outerHousingGeo, darkMetalMat);
   outerHousingMesh.position.set(0, 0, 0.07);
   root.add(outerHousingMesh);
 
-  // 3) Deep Inner Parallax Layers (recessed fine dark capsule transducer throat + staggered acoustic mesh — NO bicycle spokes!)
-  const baffleGroup = new THREE.Group();
-  const innerBackingMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color("#0B0C10"),
-    metalness: 0.78,
-    roughness: 0.48,
+  // 3) Deep Inner Parallax Chamber + 12 Full-Span Precision Acoustic Turbine Louvers (seated wall-to-boss!)
+  const throatGroup = new THREE.Group();
+  const throatWallGeo = new THREE.CylinderGeometry(portInnerR + 0.01, 0.56, 1.35, 64, 1, true);
+  throatWallGeo.rotateX(Math.PI / 2);
+  geometries.push(throatWallGeo);
+  const throatWallMat = new THREE.MeshPhysicalMaterial({
+    color: new THREE.Color("#07080D"),
+    metalness: 0.45,
+    roughness: 0.72,
     roughnessMap: metalMaps.roughnessMap,
-    envMapIntensity: 0.7,
-    side: THREE.DoubleSide,
+    envMapIntensity: 0.25,
+    side: THREE.BackSide,
   });
-  materials.push(innerBackingMat);
+  materials.push(throatWallMat);
+  const throatWall = new THREE.Mesh(throatWallGeo, throatWallMat);
+  throatWall.position.z = -0.68;
+  throatGroup.add(throatWall);
 
-  // Outer recessed dark acoustic chamber cone behind outer mesh
-  const coneGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(0.55, -1.25),
-      new THREE.Vector2(0.74, -0.55),
-      new THREE.Vector2(1.45, -0.32),
-      new THREE.Vector2(2.65, -0.82),
-    ],
-    72,
-  );
-  coneGeo.rotateX(Math.PI / 2);
-  geometries.push(coneGeo);
-  const coneMesh = new THREE.Mesh(coneGeo, innerBackingMat);
-  baffleGroup.add(coneMesh);
+  // Dark matte backplane disc behind turbine louvers (deep velvet capsule cavity, blocks yellow wash!)
+  const baffleBackGeo = new THREE.CircleGeometry(0.62, 64);
+  geometries.push(baffleBackGeo);
+  const baffleBack = new THREE.Mesh(baffleBackGeo, scrimMat);
+  baffleBack.position.set(0, 0, -0.88);
+  throatGroup.add(baffleBack);
 
-  // Recessed precision rings & dark capsule diaphragm collar inside throat (strong Z-parallax!)
-  const baffleRadii = [
-    { r: 1.55, z: -0.26, tube: 0.022, mat: darkMetalMat },
-    { r: 0.96, z: -0.42, tube: 0.018, mat: darkMetalMat },
-    { r: 0.56, z: -0.68, tube: 0.015, mat: collarMat },
-    { r: 0.36, z: -0.96, tube: 0.011, mat: innerRimMat },
-  ];
-  baffleRadii.forEach((b) => {
-    const g = new THREE.TorusGeometry(b.r, b.tube, 16, 84);
-    geometries.push(g);
-    const m = new THREE.Mesh(g, b.mat);
-    m.position.z = b.z;
-    baffleGroup.add(m);
-  });
-  root.add(baffleGroup);
+  // 12 symmetrical machined dark-gunmetal turbine louvers spanning cleanly hub (r=0.20) -> wall (r=0.62)
+  const bladeGeo = new THREE.BoxGeometry(0.43, 0.014, 0.22);
+  geometries.push(bladeGeo);
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * Math.PI * 2;
+    const pivot = new THREE.Group();
+    const blade = new THREE.Mesh(bladeGeo, darkMetalMat);
+    blade.position.set(0.415, 0, -0.46);
+    blade.rotation.x = 0.56;
+    pivot.add(blade);
+    pivot.rotation.z = ang;
+    throatGroup.add(pivot);
+  }
 
-  // Focused luminous gold voice-pulse ring & deep warm capsule diaphragm glow (dark surround, hot gold pulse!)
-  const coreGlowGeo = new THREE.CircleGeometry(0.62, 64);
+  // Deep machined dark-gold acoustic phase-plug dome & precision collar (z = -0.82)
+  const capDomeGeo = new THREE.SphereGeometry(0.20, 36, 22, 0, Math.PI * 2, 0, Math.PI * 0.5);
+  capDomeGeo.rotateX(Math.PI / 2);
+  geometries.push(capDomeGeo);
+  const capDome = new THREE.Mesh(capDomeGeo, collarMat);
+  capDome.position.set(0, 0, -0.84);
+  throatGroup.add(capDome);
+
+  const deepRimGeo = new THREE.TorusGeometry(0.23, 0.015, 16, 72);
+  geometries.push(deepRimGeo);
+  const deepRim = new THREE.Mesh(deepRimGeo, innerRimMat);
+  deepRim.position.set(0, 0, -0.78);
+  throatGroup.add(deepRim);
+
+  root.add(throatGroup);
+
+  // Focused razor-clean luminous acoustic diaphragm shock ring (dark center cap, crisp hot gold resonance!)
+  const coreGlowGeo = new THREE.CircleGeometry(0.58, 64);
   geometries.push(coreGlowGeo);
   const coreGlowMat = new THREE.ShaderMaterial({
     transparent: true,
@@ -347,22 +382,23 @@ export const createMicGrilleRig = (
       uniform float uTime;
       void main() {
         float d = length(vUv - 0.5) * 2.0;
-        // Thin luminous golden acoustic core ring inside a deep dark transducer throat!
-        float pulseRing = exp(-pow((d - 0.40) / 0.045, 2.0));
-        float tinyCore = exp(-d * d * 24.0);
-        float ripple = 0.76 + 0.24 * sin(d * 22.0 - uTime * 16.0);
-        vec3 col = mix(vec3(0.84, 0.48, 0.10), vec3(1.0, 0.93, 0.72), clamp(tinyCore + pulseRing * 0.75, 0.0, 1.0));
-        float alpha = (tinyCore * 0.68 + pulseRing * 0.72 * ripple) * uEnergy * (1.0 - smoothstep(0.68, 0.95, d));
+        // Tight focused diaphragm ring around central dome cap (NO murky fog disk!)
+        float pulsePos = 0.44 + 0.16 * fract(uTime * 2.0);
+        float ring1 = exp(-pow((d - 0.46) / 0.036, 2.0));
+        float ringWave = exp(-pow((d - pulsePos) / 0.032, 2.0)) * (1.0 - fract(uTime * 2.0));
+        float coreGlint = exp(-d * d * 42.0);
+        vec3 col = mix(vec3(0.86, 0.52, 0.12), vec3(1.0, 0.94, 0.72), clamp(ring1 + coreGlint, 0.0, 1.0));
+        float alpha = (coreGlint * 0.55 + ring1 * 0.78 + ringWave * 0.62) * uEnergy * (1.0 - smoothstep(0.75, 0.96, d));
         gl_FragColor = vec4(col * 0.95, alpha);
       }
     `,
   });
   materials.push(coreGlowMat);
   const coreGlowMesh = new THREE.Mesh(coreGlowGeo, coreGlowMat);
-  coreGlowMesh.position.set(0, 0, -0.68);
+  coreGlowMesh.position.set(0, 0, -0.78);
   root.add(coreGlowMesh);
 
-  // 4) Single Miniature Crimson #E03A2F Status LED Flicker inside Shot 1 (ONLY Shot 1 accent!)
+  // 4) Single Miniature Crimson #E03A2F Status LED Flicker inside Shot 1
   const ledBezelGeo = new THREE.TorusGeometry(0.036, 0.011, 12, 32);
   const ledCoreGeo = new THREE.SphereGeometry(0.025, 16, 16);
   geometries.push(ledBezelGeo, ledCoreGeo);
@@ -377,7 +413,7 @@ export const createMicGrilleRig = (
   ledGroup.lookAt(0.75, -0.70, 1.20);
   root.add(ledGroup);
 
-  const ledPoint = new THREE.PointLight("#E03A2F", 0, 0.8, 2.0);
+  const ledPoint = new THREE.PointLight("#E03A2F", 0, 0.85, 2.0);
   ledPoint.position.set(0.62, -0.58, 0.16);
   root.add(ledPoint);
 
@@ -387,26 +423,24 @@ export const createMicGrilleRig = (
       rippleUniforms.uTime.value = t;
       coreGlowMat.uniforms.uTime.value = t;
 
-      // Strong luminous hook pulse on Frame 1 (t=0.0), intensifying smoothly as camera dives
       const f1Hook = Math.exp(-t * 2.2);
-      const diveGlow = Math.max(0, Math.min(1, (t - 1.15) / 0.52));
-      const energy = 0.42 + f1Hook * 0.62 + diveGlow * 0.95;
-      coreGlowMat.uniforms.uEnergy.value = energy;
+      const beatGlow = Math.exp(-Math.max(0, (t % 0.5)) * 5.0) * 0.35;
+      const diveGlow = Math.max(0, Math.min(1, (t - 3.45) / 0.78));
+      coreGlowMat.uniforms.uEnergy.value = 0.48 + f1Hook * 0.58 + beatGlow + diveGlow * 1.1;
 
-      // Inner collar rim brightens smoothly cleanly into the match-cut thin gold ring at t=1.70s!
-      innerRimMat.emissiveIntensity = 0.20 + f1Hook * 0.35 + diveGlow * 1.10;
-      collarMat.emissiveIntensity = 0.04 + f1Hook * 0.12 + diveGlow * 0.35;
+      innerRimMat.emissiveIntensity = 0.20 + f1Hook * 0.32 + diveGlow * 1.25;
+      collarMat.emissiveIntensity = 0.04 + f1Hook * 0.10 + diveGlow * 0.35;
 
-      // Single crisp brief crimson #E03A2F flicker around 0.40s .. 0.66s inside Shot 1
+      // Single crisp brief crimson #E03A2F flicker around 1.45s .. 1.72s in Shot 1
       const flkEnv =
-        Math.exp(-Math.pow((t - 0.44) / 0.035, 2)) +
-        0.75 * Math.exp(-Math.pow((t - 0.56) / 0.045, 2));
-      const ledOn = t < 1.35 ? Math.min(1.0, flkEnv) : 0;
-      ledMat.color.set("#E03A2F").multiplyScalar(0.18 + ledOn * 2.8);
-      ledPoint.intensity = ledOn * 0.42;
+        Math.exp(-Math.pow((t - 1.48) / 0.035, 2)) +
+        0.75 * Math.exp(-Math.pow((t - 1.62) / 0.045, 2));
+      const ledOn = t < 3.6 ? Math.min(1.0, flkEnv) : 0;
+      ledMat.color.set("#E03A2F").multiplyScalar(0.14 + ledOn * 2.9);
+      ledPoint.intensity = ledOn * 0.48;
 
-      // Disappear cleanly behind camera plane after Dive completes (t > 1.72s)
-      root.visible = t < 1.78;
+      // Disappear cleanly behind camera once Dive completes (t > 4.28s)
+      root.visible = t < 4.30;
     },
     dispose: () => {
       geometries.forEach((g) => g.dispose());

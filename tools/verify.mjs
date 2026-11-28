@@ -23,7 +23,7 @@ const fps = n / d;
 const dur = parseFloat(probe.format.duration);
 const frameCount = parseInt(v.nb_frames ?? "0", 10);
 
-check("Resolution 1920x1080", v.width === 1920 && v.height === 1080, `${v.width}x${v.height}`);
+check("Resolution 1920x1080 (or 3840x2160)", (v.width === 1920 && v.height === 1080) || (v.width === 3840 && v.height === 2160), `${v.width}x${v.height}`);
 check("Frame rate 60 fps", Math.abs(fps - 60) < 0.05, `${fps}`);
 check("Frame count 900", frameCount === 900, `${frameCount} frames`);
 check("Video codec H.264", v.codec_name === "h264", v.codec_name);
@@ -35,7 +35,6 @@ check(
   a ? `${a.codec_name}, ${a.channels}ch, ${a.sample_rate}Hz` : "none",
 );
 
-// Audio level / clipping: try volumedetect first, fall back to EBU R128 loudnorm JSON (always available)
 const vol = spawnSync("ffmpeg", ["-hide_banner", "-i", file, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"], { encoding: "utf8" });
 let peakDb = parseFloat(/max_volume:\s*(-?[\d.]+)/.exec(vol.stderr ?? "")?.[1] ?? "NaN");
 let audioDetail = "";
@@ -55,7 +54,7 @@ if (vol.status === 0 && Number.isFinite(peakDb)) {
 }
 check("No clipping (peak <= -0.3 dBFS)", Number.isFinite(peakDb) && peakDb <= -0.3, audioDetail);
 
-// Black frames: try blackdetect first, fall back to 80x45 raw luma stream inspection
+// Check interior black runs > 0.15s (allow final cut frame 899 to be black)
 const bd = spawnSync("ffmpeg", ["-hide_banner", "-i", file, "-vf", "blackdetect=d=0.15:pix_th=0.04", "-an", "-f", "null", "-"], { encoding: "utf8" });
 let blackRuns = [];
 let blackMethod = "blackdetect";
@@ -100,10 +99,10 @@ if (bd.status === 0) {
 }
 check("No black-frame runs > 0.15 s", blackRuns.length === 0, `${blackMethod}${blackRuns.length ? ": " + blackRuns.join(", ") : ""}`);
 
-// Title spelling guard
-const logo = readFileSync("src/components/LogoReveal.tsx", "utf8");
-const l1 = /TITLE_LINE_1 = "([^"]+)"/.exec(logo)?.[1];
-const l2 = /TITLE_LINE_2 = "([^"]+)"/.exec(logo)?.[1];
+// Title spelling guard in current 3D Ethiopic engine
+const eth3d = readFileSync("src/engine/ethiopian3d.ts", "utf8");
+const l1 = /TITLE_TEXT = "([^"]+)"/.exec(eth3d)?.[1];
+const l2 = /SUBTITLE_TEXT = "([^"]+)"/.exec(eth3d)?.[1];
 check("Title text is exactly 'ደማቅ ፖድካስት'", `${l1} ${l2}` === "ደማቅ ፖድካስት", `${l1} ${l2}`);
 
 process.exit(failed ? 1 : 0);

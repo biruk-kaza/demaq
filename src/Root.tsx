@@ -1,7 +1,7 @@
 import React from "react";
 import { Composition } from "remotion";
 import { DemaqIntro } from "./Composition";
-import { DURATION, FPS, HEIGHT, TRAILER_DURATION, WIDTH } from "./timing";
+import { DURATION, FPS, HEIGHT, ULTRA_HEIGHT, ULTRA_WIDTH, WIDTH } from "./timing";
 
 export const Root: React.FC = () => (
   <>
@@ -12,16 +12,14 @@ export const Root: React.FC = () => (
       fps={FPS}
       width={WIDTH}
       height={HEIGHT}
-      defaultProps={{ trailer: false }}
     />
     <Composition
-      id="DemaqIntroTrailer"
+      id="DemaqIntro4K"
       component={DemaqIntro}
-      durationInFrames={TRAILER_DURATION}
+      durationInFrames={DURATION}
       fps={FPS}
-      width={WIDTH}
-      height={HEIGHT}
-      defaultProps={{ trailer: true }}
+      width={ULTRA_WIDTH}
+      height={ULTRA_HEIGHT}
     />
   </>
 );

@@ -12,22 +12,19 @@ const smoothstep = (e0: number, e1: number, x: number): number => {
 
 /**
  * Generates an HDR Float32 Studio Softbox Environment Map aligned EXACTLY to Three.js's
- * equirectUv convention: u = atan(dir.z, dir.x)/(2*PI) + 0.5 -> +Z camera face is at u=0.75 (phi=+PI/2)!
+ * equirectUv convention: u = atan(dir.z, dir.x)/(2*PI) + 0.5 -> +Z camera face is at u=0.75 (phi=+PI/2).
  *
- * Lighting design (ManvsMachine / horology product photography):
- *  - Warm obsidian base (#0B0907) + cool indigo (#0D1220) negative fill below horizon
- *  - Sharp lower-edge front-horizon gold softbox strip slicing cleanly mid-letter across +Z faces
- *  - Upper-left & upper-right high-contrast golden rim strips illuminating woven wires & bevels
- *  - Lower bronze kick card catching bottom bevel chamfers cleanly against dark backdrop
+ * Calibrated for true 6-stop sculpted 24k gold (#FFF1C2 / #F0C766 / #D9A23A / #B07A1C / #6E4A0F / #2E1E05)
+ * with a razor-sharp diagonal reflection horizon mid-letter and crisp indigo negative fill (#0D1220).
  */
 export const createStudioEnvMap = (renderer: THREE.WebGLRenderer): THREE.Texture => {
-  const width = 1024;
-  const height = 512;
+  const width = 512;
+  const height = 256;
   const data = new Float32Array(width * height * 4);
 
-  // Linear equivalents of #0B0907 (warm) and #0D1220 (cool indigo)
-  const baseWarm = [0.0012, 0.0008, 0.0005];
-  const coolIndigo = [0.0015, 0.0032, 0.0110];
+  // Deep obsidian (#0B0907) & cool indigo shadow (#0D1220) base fill
+  const baseWarm = [0.001, 0.0007, 0.00045];
+  const coolIndigo = [0.0014, 0.003, 0.0105];
 
   for (let y = 0; y < height; y++) {
     const v = y / (height - 1);
@@ -38,89 +35,86 @@ export const createStudioEnvMap = (renderer: THREE.WebGLRenderer): THREE.Texture
 
     for (let x = 0; x < width; x++) {
       const u = x / (width - 1);
-      // Match Three.js equirectUv: u = atan(dir.z, dir.x)/(2*PI) + 0.5
       const phi = (u - 0.5) * Math.PI * 2;
       const dx = cosT * Math.cos(phi);
       const dy = sinT;
       const dz = cosT * Math.sin(phi);
 
-      // Camera-centered azimuth (0 deg = straight toward +Z camera!)
       const azCam = (Math.atan2(dx, dz) * 180) / Math.PI;
 
-      // Dark studio cyclorama with indigo lower-corner shadows
-      const indigoMix = smoothstep(-2, -45, degEl) * (0.45 + 0.55 * Math.sin((azCam * Math.PI) / 180) ** 2);
+      // Dark studio surround with indigo shadows in corners/lower zones
+      const indigoMix = smoothstep(-2, -48, degEl) * (0.42 + 0.58 * Math.sin((azCam * Math.PI) / 180) ** 2);
       let r = baseWarm[0] * (1 - indigoMix) + coolIndigo[0] * indigoMix;
       let g = baseWarm[1] * (1 - indigoMix) + coolIndigo[1] * indigoMix;
       let b = baseWarm[2] * (1 - indigoMix) + coolIndigo[2] * indigoMix;
 
-      // Cool indigo oblique fill card (left-lower quadrant contrast against warm gold bevels!)
+      // Cool indigo oblique shadow card (carves cold dark contrast along left bezel walls)
       const sideIndigo =
-        smoothstep(-105, -75, azCam) *
-        (1 - smoothstep(-32, -16, azCam)) *
-        smoothstep(-42, -14, degEl) *
-        (1 - smoothstep(12, 30, degEl));
-      r += sideIndigo * 0.08;
-      g += sideIndigo * 0.22;
-      b += sideIndigo * 0.68;
+        smoothstep(-115, -80, azCam) *
+        (1 - smoothstep(-35, -18, azCam)) *
+        smoothstep(-45, -12, degEl) *
+        (1 - smoothstep(14, 30, degEl));
+      r += sideIndigo * 0.06;
+      g += sideIndigo * 0.18;
+      b += sideIndigo * 0.55;
 
-      // 1) HERO HARD-HORIZON FRONT SOFTBOX (centered straight toward +Z camera faces!)
-      // Positioned across front face elevation [ -2.2 .. +6.3 deg ]:
-      // Crisp lower edge slices diagonally right across MID-LETTER (el ≈ +1.4 deg), leaving upper glyphs gleaming
-      // #FFF1C2/#F0C766/#D9A23A and lower half rich #B07A1C/#6E4A0F/#2E1E05 bronze without overexposure clipping!
-      const cutLine = 1.4 + azCam * 0.085;
-      const hardBand = smoothstep(cutLine - 0.35, cutLine + 0.45, degEl); // razor 0.8-deg reflection horizon!
-      const topFalloff = 1 - smoothstep(24, 44, degEl);
-      const azWindow = 1 - smoothstep(42, 70, Math.abs(azCam));
+      // 1) HERO HOROLOGY HARD-HORIZON FRONT SOFTBOX:
+      // Positioned cleanly across degEl ≈ +0.4° (matches subtle crane arc angle!), slicing a crisp
+      // diagonal horizon band RIGHT ACROSS mid-letter height: bright #FFF1C2/#F0C766 above, rich sculpted #6E4A0F/#2E1E05 bronze below!
+      const cutLine = 0.6 + azCam * 0.095;
+      const hardBand = smoothstep(cutLine - 0.25, cutLine + 0.25, degEl);
+      const topFalloff = 1 - smoothstep(14, 28, degEl);
+      const azWindow = 1 - smoothstep(34, 58, Math.abs(azCam));
       const frontBox = hardBand * topFalloff * azWindow;
-      const edgeHot = 1 - smoothstep(cutLine, cutLine + 12, degEl);
-      r += frontBox * (1.85 + 2.55 * edgeHot);
-      g += frontBox * (1.18 + 2.05 * edgeHot);
-      b += frontBox * (0.28 + 0.95 * edgeHot);
+      const edgeHot = 1 - smoothstep(cutLine, cutLine + 6.5, degEl);
+      r += frontBox * (1.25 + 2.85 * edgeHot);
+      g += frontBox * (0.76 + 2.25 * edgeHot);
+      b += frontBox * (0.14 + 0.96 * edgeHot);
 
-      // Warm dark bronze negative-fill below horizon cut (never muddy grey — sculpted #6E4A0F -> #2E1E05)
-      const lowerBronzeZone = (1 - hardBand) * smoothstep(-28, -4, degEl) * azWindow;
-      r += lowerBronzeZone * 0.24;
-      g += lowerBronzeZone * 0.125;
-      b += lowerBronzeZone * 0.024;
+      // Deep sculpted bronze negative-fill below the horizon knife edge (#6E4A0F -> #2E1E05 tonal contrast)
+      const lowerBronzeZone = (1 - hardBand) * smoothstep(-34, -1.5, degEl) * azWindow;
+      r += lowerBronzeZone * 0.068;
+      g += lowerBronzeZone * 0.030;
+      b += lowerBronzeZone * 0.0045;
 
-      // 2) UPPER-LEFT RIM KEY STRIP (blazing catchlights on macro woven mesh & left bevels)
+      // 2) UPPER-LEFT KEY RIM STRIP (gleaming catchlights on bevels & woven wires)
       const rimUL =
-        smoothstep(-88, -72, azCam) *
-        (1 - smoothstep(-30, -18, azCam)) *
+        smoothstep(-92, -74, azCam) *
+        (1 - smoothstep(-28, -16, azCam)) *
         smoothstep(14, 24, degEl) *
-        (1 - smoothstep(52, 68, degEl));
-      r += rimUL * 8.5;
-      g += rimUL * 5.8;
-      b += rimUL * 1.9;
+        (1 - smoothstep(48, 64, degEl));
+      r += rimUL * 8.2;
+      g += rimUL * 5.4;
+      b += rimUL * 1.65;
 
-      // 3) UPPER-RIGHT ACCENT KICKER STRIP (warm gold counter-highlight)
+      // 3) UPPER-RIGHT GOLD KICKER STRIP
       const rimUR =
-        smoothstep(30, 42, azCam) *
-        (1 - smoothstep(78, 92, azCam)) *
+        smoothstep(28, 42, azCam) *
+        (1 - smoothstep(82, 96, azCam)) *
         smoothstep(12, 22, degEl) *
         (1 - smoothstep(46, 62, degEl));
-      r += rimUR * 5.4;
-      g += rimUR * 3.4;
-      b += rimUR * 0.95;
+      r += rimUR * 5.2;
+      g += rimUR * 3.1;
+      b += rimUR * 0.85;
 
-      // 4) SIDE-REAR RIM KICKERS (carve out 3D depth on curved mesh dome & extruded side walls)
+      // 4) SIDE-REAR RIM KICKERS (carve 3D extruded glyph side walls & turbine edges cleanly)
       const sideRim =
-        smoothstep(96, 108, Math.abs(azCam)) *
+        smoothstep(94, 108, Math.abs(azCam)) *
         (1 - smoothstep(148, 165, Math.abs(azCam))) *
         smoothstep(-4, 10, degEl) *
         (1 - smoothstep(42, 58, degEl));
-      r += sideRim * 9.5;
-      g += sideRim * 6.2;
-      b += sideRim * 1.9;
+      r += sideRim * 9.0;
+      g += sideRim * 5.8;
+      b += sideRim * 1.7;
 
-      // 5) LOWER WARM BRONZE BOUNCE STRIP (illuminates bottom bevel chamfers smoothly without killing dark body)
+      // 5) NARROW LOWER BEVEL CATCH CARD (lights sharp bottom bevel chamfers only, leaving main faces rich dark bronze!)
       const lowerBounce =
-        (1 - smoothstep(50, 82, Math.abs(azCam))) *
-        smoothstep(-44, -30, degEl) *
-        (1 - smoothstep(-16, -8, degEl));
-      r += lowerBounce * 1.65;
-      g += lowerBounce * 0.96;
-      b += lowerBounce * 0.24;
+        (1 - smoothstep(44, 72, Math.abs(azCam))) *
+        smoothstep(-42, -32, degEl) *
+        (1 - smoothstep(-26, -20, degEl));
+      r += lowerBounce * 1.35;
+      g += lowerBounce * 0.74;
+      b += lowerBounce * 0.16;
 
       const gJitter = 0.985 + 0.03 * hash2(x * 0.13, y * 0.13);
       const idx = (y * width + x) * 4;
@@ -167,8 +161,8 @@ export const createBrushedMetalMaps = (
         rb * 0.72 +
         (hash2(Math.floor(x / 20), y * 1.13) - 0.5) * 0.18 +
         (hash2(x * 0.25, y * 1.7) - 0.5) * 0.1;
-      const roughVal = Math.max(0, Math.min(255, Math.round(135 + streak * 65)));
-      const bumpVal = Math.max(0, Math.min(255, Math.round(128 + streak * 88)));
+      const roughVal = Math.max(0, Math.min(255, Math.round(140 + streak * 68)));
+      const bumpVal = Math.max(0, Math.min(255, Math.round(128 + streak * 92)));
 
       const idx = (y * size + x) * 4;
       rData[idx] = roughVal;

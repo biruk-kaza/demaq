@@ -52,10 +52,6 @@ const pointInPoly = (pt: Point2D, poly: Point2D[]): boolean => {
   return inside;
 };
 
-/**
- * Converts an OpenType glyph outline into exact Three.js Shapes with clean counter holes.
- * Properly handles Z-less TrueType contours where each new 'M' closes the prior contour.
- */
 const glyphToShapes = (font: opentype.Font, char: string, fontSize: number): THREE.Shape[] => {
   const glyph = font.charToGlyph(char);
   const path = glyph.getPath(0, 0, fontSize);
@@ -106,7 +102,6 @@ const glyphToShapes = (font: opentype.Font, char: string, fontSize: number): THR
     return p;
   };
 
-  // Determine containment depth (even = outer shape, odd = inner counter hole)
   const depths = raw.map((c, i) => {
     let depth = 0;
     const testPt = c.poly[0];
@@ -127,7 +122,6 @@ const glyphToShapes = (font: opentype.Font, char: string, fontSize: number): THR
 
   for (let i = 0; i < raw.length; i++) {
     if (depths[i] % 2 === 1) {
-      // Find smallest enclosing outer contour
       let bestOuter: { idx: number; shape: THREE.Shape } | null = null;
       let bestArea = Infinity;
       const testPt = raw[i].poly[0];
@@ -148,10 +142,10 @@ const glyphToShapes = (font: opentype.Font, char: string, fontSize: number): THR
 };
 
 /**
- * Builds sculpted, extruded, beveled & optically hand-kerned 3D Ge'ez typography:
- *  - Title "ደማቅ" from Noto Sans Ethiopic ExtraBold (800) in brushed 24k gold
- *  - Subtitle "ፖድካስት" from Noto Sans Ethiopic Regular (400) in satin warm ivory (#EFE6D2)
- *  - Exact 1.70 : 1 visual cap-height ratio; balanced optical pair kerning replacing uneven font sidebearings
+ * Sculpted, beveled & optically balanced 3D Ge'ez typography:
+ *  - Title "ደማቅ" (Noto Sans Ethiopic ExtraBold 800) in rich 6-stop 24k brushed gold
+ *  - Subtitle "ፖድካስት" (Noto Sans Ethiopic Regular 400) in warm satin ivory #EFE6D2
+ *  - Exact 1.70:1 visual cap-height hierarchy, scaled cleanly to breathe inside the r=2.48 aperture ring
  */
 export const createEthiopicLockup3D = (
   fonts: LoadedFontBuffers,
@@ -160,22 +154,22 @@ export const createEthiopicLockup3D = (
   const titleFont = opentype.parse(fonts.title800);
   const subFont = opentype.parse(fonts.subtitle400);
 
-  // Sculpted 24k brushed gold base material (crisp brushed satin metalness catching mid-letter horizon softbox!)
+  // Rich 6-stop sculpted 24k gold (#FFF1C2 highlight .. #D9A23A mid .. #2E1E05 deep bronze)
   const baseGoldMat = new THREE.MeshPhysicalMaterial({
-    color: new THREE.Color("#F0C35A"),
+    color: new THREE.Color("#D9A23A"),
     metalness: 1.0,
-    roughness: 0.14,
+    roughness: 0.16,
     roughnessMap: metalMaps.roughnessMap,
     bumpMap: metalMaps.bumpMap,
-    bumpScale: 0.0024,
-    envMapIntensity: 1.45,
-    clearcoat: 0.22,
-    clearcoatRoughness: 0.10,
+    bumpScale: 0.0026,
+    envMapIntensity: 1.38,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.11,
     emissive: new THREE.Color("#FFF1C2"),
     emissiveIntensity: 0.0,
   });
 
-  // Warm matte-satin ivory ceramic material (#EFE6D2 — crisp tactile 3D ivory with zero blowout!)
+  // Warm matte-satin ceramic ivory (#EFE6D2, zero metallic chrome!)
   const baseIvoryMat = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color("#DFD3BA"),
     metalness: 0.0,
@@ -199,21 +193,19 @@ export const createEthiopicLockup3D = (
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [baseGoldMat, baseIvoryMat];
 
-  // 1) Extrude Title "ደማቅ" (~1.00 world-unit nominal glyph body height)
-  const titleFontSize = 1.38; // cap body 'ማ' = 1.38 * 0.714 ≈ 0.985 units
+  // 1) Extrude Title "ደማቅ" sized cleanly to fit inside r=2.28 aperture circle with generous luxury air
+  const titleFontSize = 1.12;
   const titleExtrudeOpts: THREE.ExtrudeGeometryOptions = {
-    depth: 0.22,
+    depth: 0.24,
     bevelEnabled: true,
-    bevelThickness: 0.028,
-    bevelSize: 0.022,
+    bevelThickness: 0.025,
+    bevelSize: 0.020,
     bevelOffset: 0,
-    bevelSegments: 5,
-    curveSegments: 24,
+    bevelSegments: 4,
+    curveSegments: 20,
   };
 
-  // Hand-crafted optical gaps compensating exact Noto Sans Ethiopic glyph visual ink silhouettes:
-  // 'ደ' has a full round right flank; 'ማ' has a broad base + open upper left; 'ቅ' extends above with top loop.
-  const TITLE_OPTICAL_GAPS = [0.165, 0.142]; // air gaps after 'ደ' and 'ማ'
+  const TITLE_OPTICAL_GAPS = [0.142, 0.124];
   const rawTitleGlyphs: Array<{ char: string; geo: THREE.ExtrudeGeometry; bbox: THREE.Box3 }> = [];
 
   for (const ch of TITLE_TEXT) {
@@ -239,7 +231,6 @@ export const createEthiopicLockup3D = (
     const cy = (item.bbox.min.y + item.bbox.max.y) * 0.5;
     const cz = (item.bbox.min.z + item.bbox.max.z) * 0.5;
 
-    // Center glyph geometry cleanly at local origin so transforms pivot around optical glyph core
     item.geo.translate(-cx, -cy, -cz);
 
     const mat = baseGoldMat.clone();
@@ -249,7 +240,6 @@ export const createEthiopicLockup3D = (
     pivot.add(mesh);
 
     const baseX = cursorX + w * 0.5;
-    // Align baseline cleanly: y offset puts geometric vertical center relative to baseline (y=0 baseline)
     const baseY = cy;
     pivot.position.set(baseX, baseY, 0);
     titleGroup.add(pivot);
@@ -258,24 +248,22 @@ export const createEthiopicLockup3D = (
     cursorX += w + (idx < TITLE_OPTICAL_GAPS.length ? TITLE_OPTICAL_GAPS[idx] : 0);
   });
 
-  // Shift titleGroup cleanly so optical vertical center sits at Hero Y ≈ +0.26 above midline
-  titleGroup.position.set(0, -0.02, 0);
+  titleGroup.position.set(0, 0.14, 0.10);
 
-  // 2) Extrude Subtitle "ፖድካስት" in Regular 400 (Title:Subtitle = 1.70 : 1 exact!)
-  // Wait: verify ratio -> title cap body ≈ 0.985, subtitle cap body ('ፖ' 0.714) * subSize = 0.985 / 1.70 = 0.579 -> subSize = 0.81
-  const subFontSize = 0.81;
+  // 2) Extrude Subtitle "ፖድካስት" in Regular 400 (exact 1.70:1 visual hierarchy under title)
+  const subFontSize = 0.658; // 1.12 / 1.702 ≈ 0.658 exact!
   const subExtrudeOpts: THREE.ExtrudeGeometryOptions = {
-    depth: 0.09,
+    depth: 0.085,
     bevelEnabled: true,
-    bevelThickness: 0.012,
-    bevelSize: 0.009,
+    bevelThickness: 0.011,
+    bevelSize: 0.0085,
     bevelOffset: 0,
-    bevelSegments: 4,
-    curveSegments: 20,
+    bevelSegments: 3,
+    curveSegments: 16,
   };
 
-  // Curated optical gaps across 'ፖ', 'ድ', 'ካ', 'ስ', 'ት' (tight unified luxury subtitle balance)
-  const SUB_OPTICAL_GAPS = [0.092, 0.094, 0.082, 0.088];
+  // Refined optical balance tightening wide 'ፖ' -> 'ድ' gap
+  const SUB_OPTICAL_GAPS = [0.062, 0.072, 0.065, 0.072];
   const rawSubGlyphs: Array<{ char: string; geo: THREE.ExtrudeGeometry; bbox: THREE.Box3 }> = [];
 
   for (const ch of SUBTITLE_TEXT) {
@@ -317,8 +305,7 @@ export const createEthiopicLockup3D = (
     cursorX += w + (idx < SUB_OPTICAL_GAPS.length ? SUB_OPTICAL_GAPS[idx] : 0);
   });
 
-  // Balanced editorial vertical spacing beneath golden title baseline (zero crowding, generous air)
-  subtitleGroup.position.set(0, -0.78, -0.05);
+  subtitleGroup.position.set(0, -0.56, 0.02);
 
   return {
     root,

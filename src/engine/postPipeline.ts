@@ -1,11 +1,11 @@
 import * as THREE from "three";
 
 export type PostParams = {
-  diveBlur: number; // 0..1 radial blur + chromatic aberration intensity during 1.20-1.70s dive
-  flashPeak: number; // 0..1 peak at exact 2.500s flash detonation
-  flareGlow: number; // 0..1 subtle flare at Frame 1 & 7.20s final hit
+  diveBlur: number; // 0..1 radial blur + chromatic aberration intensity during 3.50-4.25s dive
+  flashPeak: number; // 0..1 sharp peak right on 5.500s flash detonation
+  flareGlow: number; // 0..1 subtle flare at Frame 1 & 14.00s final hit
   anamorphic: number; // 0..1 breathing horizontal anamorphic streak intensity
-  bloomStrength: number; // 0.15..0.25 screen-blended #E8A33D bloom intensity
+  bloomStrength: number; // 0.15..0.24 screen-blended #E8A33D bloom intensity
   grainSeed: number;
   hardCutBlack: boolean;
 };
@@ -27,11 +27,11 @@ export type HdrPostPipeline = {
 };
 
 /**
- * Memory-lean 4K HalfFloat HDR post-processing pipeline:
- *  - Ping-pong linear subframe temporal accumulation (true 180-deg shutter motion blur with zero float-blend extensions)
- *  - Half-res & quarter-res separable #E8A33D bloom + breathing horizontal anamorphic glint
- *  - Radial velocity blur + RGB chromatic aberration during 15-frame microphone aperture dive
- *  - Luminous filmic tone mapping preserving deep warm obsidian / indigo shadows + 100% flash peaks
+ * Resolution-independent HalfFloat HDR post-processing pipeline:
+ *  - Ping-pong linear subframe temporal accumulation (true 180-deg shutter motion blur)
+ *  - Smooth cascading 1/2 -> 1/4 -> 1/8 #E8A33D screen bloom + breathing horizontal anamorphic flare
+ *  - Radial velocity blur + RGB chromatic aberration during microphone aperture dive
+ *  - Clean filmic tone mapping preserving obsidian/indigo shadows without muddy brown fog
  *  - Triangular-PDF dither + 1.0% monochromatic grain guaranteeing zero banding at 2x exposure lift
  */
 export const createHdrPostPipeline = (
@@ -56,17 +56,14 @@ export const createHdrPostPipeline = (
     stencilBuffer: false,
   };
 
-  // Primary 4K scene RT with MSAA 4x samples when supported (crisp subpixel edges on woven mesh & bevels!)
   const sceneRT = new THREE.WebGLRenderTarget(width, height, {
     ...halfOpts,
     samples: renderer.capabilities.isWebGL2 ? 4 : 0,
   });
 
-  // 4K ping-pong accumulation buffers (no depth needed)
   const accumA = new THREE.WebGLRenderTarget(width, height, blurOpts);
   const accumB = new THREE.WebGLRenderTarget(width, height, blurOpts);
 
-  // Downsampled bloom pyramid (1/2 -> 1/4 -> 1/8 resolution -> completely eliminates coarse block bloom halos!)
   const w2 = Math.max(480, Math.floor(width / 2));
   const h2 = Math.max(270, Math.floor(height / 2));
   const w4 = Math.max(240, Math.floor(width / 4));
@@ -88,7 +85,6 @@ export const createHdrPostPipeline = (
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quadGeo = new THREE.PlaneGeometry(2, 2);
 
-  // 1) Linear accumulation blend shader
   const accumMat = new THREE.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
@@ -115,13 +111,10 @@ export const createHdrPostPipeline = (
     `,
   });
 
-  // 2) Bloom highlight extractor (HDR threshold biased toward #E8A33D gold energy)
   const extractMat = new THREE.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
-    uniforms: {
-      tSource: { value: null },
-    },
+    uniforms: { tSource: { value: null } },
     vertexShader: FULLSCREEN_VERT,
     fragmentShader: `
       varying vec2 vUv;
@@ -129,8 +122,7 @@ export const createHdrPostPipeline = (
       void main() {
         vec3 c = texture2D(tSource, vUv).rgb;
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        float knee = smoothstep(0.85, 1.95, lum);
-        // Tint extracted bloom strictly toward luxury #E8A33D gold (never muddy brown!)
+        float knee = smoothstep(0.95, 2.10, lum);
         vec3 goldTint = vec3(0.95, 0.68, 0.25);
         vec3 outC = c * knee * mix(vec3(1.0), goldTint, 0.55);
         gl_FragColor = vec4(outC, 1.0);
@@ -138,7 +130,6 @@ export const createHdrPostPipeline = (
     `,
   });
 
-  // 3) Separable Gaussian Blur shader
   const blurMat = new THREE.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
@@ -169,7 +160,6 @@ export const createHdrPostPipeline = (
     `,
   });
 
-  // 4) Wide horizontal anamorphic flare blur pass
   const anamBlurMat = new THREE.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
@@ -194,7 +184,6 @@ export const createHdrPostPipeline = (
     `,
   });
 
-  // 5) Final Screen Composite: Radial Dive Blur + CA + Flash + #E8A33D Screen Bloom + Filmic Tone + Dither + 1% Grain
   const compositeMat = new THREE.ShaderMaterial({
     depthTest: false,
     depthWrite: false,
@@ -207,7 +196,7 @@ export const createHdrPostPipeline = (
       uFlashPeak: { value: 0 },
       uFlareGlow: { value: 0 },
       uAnamorphic: { value: 0 },
-      uBloomStrength: { value: 0.2 },
+      uBloomStrength: { value: 0.18 },
       uGrainSeed: { value: 0 },
       uHardCutBlack: { value: 0 },
     },
@@ -232,7 +221,6 @@ export const createHdrPostPipeline = (
         return fract((p3.x + p3.y) * p3.z);
       }
 
-      // ACES-inspired filmic curve preserving gold saturation without clipping yellow->white prematurely
       vec3 filmicGoldTone(vec3 x) {
         x = max(x, vec3(0.0));
         float a = 2.51;
@@ -253,15 +241,14 @@ export const createHdrPostPipeline = (
         vec2 delta = vUv - center;
         float dist = length(delta);
 
-        // Optical radial dive blur + subtle chromatic aberration (20 jittered taps = zero dashed edges!)
         vec3 col;
         if (uDiveBlur > 0.002) {
           vec3 acc = vec3(0.0);
           float blurSpan = uDiveBlur * 0.068 * dist;
           float caSpan = uDiveBlur * 0.0085 * dist * dist;
           float jitter = hash12(gl_FragCoord.xy + vec2(uGrainSeed * 7.3, 1.9)) - 0.5;
-          for (int i = 0; i < 20; i++) {
-            float fi = ((float(i) + jitter) / 19.0) - 0.35;
+          for (int i = 0; i < 16; i++) {
+            float fi = ((float(i) + jitter) / 15.0) - 0.35;
             vec2 dir = dist > 1e-4 ? delta / dist : vec2(0.0);
             vec2 sampleUv = clamp(vUv - delta * (fi * blurSpan * 1.85), 0.0, 1.0);
             float r = texture2D(tColor, clamp(sampleUv + dir * caSpan, 0.0, 1.0)).r;
@@ -269,57 +256,50 @@ export const createHdrPostPipeline = (
             float b = texture2D(tColor, clamp(sampleUv - dir * caSpan, 0.0, 1.0)).b;
             acc += vec3(r, g, b);
           }
-          col = acc / 20.0;
+          col = acc / 16.0;
         } else {
           col = texture2D(tColor, vUv).rgb;
         }
 
-        // Flash frame white-gold detonation (peaks 100% cleanly at core while keeping dramatic peripheral falloff & 'ደ' energy!)
+        // Sharp blinding flash core peaking 100% cleanly on detonation frame with ZERO outer muddy brown haze!
         if (uFlashPeak > 0.001) {
-          float radFlash = exp(-dist * dist * 8.5);
-          vec3 flashCol = mix(vec3(0.92, 0.56, 0.14), vec3(1.0, 0.96, 0.85), clamp(radFlash * 1.4 + 0.1, 0.0, 1.0));
-          col += flashCol * uFlashPeak * (0.045 + 3.8 * radFlash);
+          float radFlash = exp(-dist * dist * 11.5);
+          vec3 flashCol = mix(vec3(0.95, 0.65, 0.22), vec3(1.0, 0.97, 0.88), clamp(radFlash * 1.5, 0.0, 1.0));
+          col += flashCol * uFlashPeak * (4.2 * radFlash);
         }
 
-        // Final 7.20s flare pulse & soft Frame 1 central rim halo
         if (uFlareGlow > 0.001) {
-          float glowF = exp(-dist * dist * 2.6);
-          col += vec3(0.95, 0.68, 0.24) * glowF * uFlareGlow * 0.26;
+          float glowF = exp(-dist * dist * 3.8);
+          col += vec3(0.95, 0.68, 0.24) * glowF * uFlareGlow * 0.22;
         }
 
-        // Tone map base scene BEFORE screen-blending #E8A33D bloom (true optical screen blend!)
         vec3 baseMapped = filmicGoldTone(col);
 
-        // #E8A33D Bloom (Screen blend at 15-24%, never muddy brown!)
         vec3 b1 = texture2D(tBloom1, vUv).rgb;
         vec3 b2 = texture2D(tBloom2, vUv).rgb;
         vec3 bloomRaw = b1 * 0.55 + b2 * 0.45;
-        vec3 bloomScreen = clamp(bloomRaw * (uBloomStrength * 1.22) * vec3(0.91, 0.64, 0.24), 0.0, 0.85);
+        vec3 bloomScreen = clamp(bloomRaw * (uBloomStrength * 1.15) * vec3(0.91, 0.64, 0.24), 0.0, 0.82);
 
-        // True Screen blend: 1 - (1 - A)(1 - B)
         vec3 outRgb = 1.0 - (1.0 - baseMapped) * (1.0 - bloomScreen);
 
-        // Anamorphic horizontal streak (Screen blend subtle breathing streak in Shot 1 & post-flash flare)
         if (uAnamorphic > 0.001) {
           vec3 anam = texture2D(tAnamorphic, vUv).rgb;
-          vec3 anamCol = clamp(anam * uAnamorphic * vec3(1.0, 0.78, 0.38) * 0.52, 0.0, 0.75);
+          vec3 anamCol = clamp(anam * uAnamorphic * vec3(1.0, 0.78, 0.38) * 0.50, 0.0, 0.72);
           outRgb = 1.0 - (1.0 - outRgb) * (1.0 - anamCol);
         }
 
-        // Preserve luminous obsidian/indigo floor (never crushed pure #000/#060606!)
         vec3 warmObsidian = vec3(11.0/255.0, 9.0/255.0, 7.0/255.0);
         vec3 coolIndigo = vec3(13.0/255.0, 18.0/255.0, 32.0/255.0);
         float cornerMask = smoothstep(0.25, 0.92, dist);
         vec3 floorMin = mix(warmObsidian, coolIndigo, cornerMask);
-        // Smooth linear-to-sRGB encode first, then enforce luminous floor + 1% grain + TPDF dither
+
         vec3 srgb = pow(clamp(outRgb, 0.0, 1.0), vec3(1.0 / 2.2));
         srgb = max(srgb, floorMin);
 
-        // ~1.0% monochromatic fine organic film grain + Triangular PDF 8-bit dither (zero banding at 2x lift!)
         float n1 = hash12(gl_FragCoord.xy + vec2(uGrainSeed * 17.31, uGrainSeed * 5.7));
         float n2 = hash12(gl_FragCoord.xy * 1.13 + vec2(uGrainSeed * 41.7, 11.9));
-        float grain = (n1 - 0.5) * 0.014; // ~1% subtle monochromatic film grain
-        float tpdfDither = (n1 + n2 - 1.0) / 255.0; // exact [-1/255 .. +1/255] anti-banding dither
+        float grain = (n1 - 0.5) * 0.014;
+        float tpdfDither = (n1 + n2 - 1.0) / 255.0;
 
         srgb = clamp(srgb + vec3(grain + tpdfDither), 0.0, 1.0);
         gl_FragColor = vec4(srgb, 1.0);
@@ -352,7 +332,6 @@ export const createHdrPostPipeline = (
       accumMat.uniforms.tSample.value = sceneRT.texture;
       accumMat.uniforms.uWeight.value = weight;
       renderPass(accumMat, currentAccumTarget);
-      // Swap ping-pong
       const tmp = prevAccumTarget;
       prevAccumTarget = currentAccumTarget;
       currentAccumTarget = tmp;
@@ -361,11 +340,9 @@ export const createHdrPostPipeline = (
       const sourceTex = hasAccum ? prevAccumTarget.texture : sceneRT.texture;
 
       if (!params.hardCutBlack) {
-        // 1) Extract bright highlights for bloom + anamorphic streak
         extractMat.uniforms.tSource.value = sourceTex;
         renderPass(extractMat, brightRT);
 
-        // 2) Smooth cascading 1/2 -> 1/4 -> 1/8 bloom blur pyramid (zero quantization blocks!)
         blurMat.uniforms.tSource.value = brightRT.texture;
         blurMat.uniforms.uDir.value.set(1, 0);
         blurMat.uniforms.uTexel.value.set(1 / w2, 1 / h2);
@@ -393,7 +370,6 @@ export const createHdrPostPipeline = (
         blurMat.uniforms.uDir.value.set(0, 1);
         renderPass(blurMat, blurV8);
 
-        // 3) Horizontal anamorphic streak
         blurMat.uniforms.tSource.value = blurV4.texture;
         blurMat.uniforms.uDir.value.set(1, 0);
         blurMat.uniforms.uTexel.value.set(1 / w4, 1 / h4);
@@ -402,7 +378,6 @@ export const createHdrPostPipeline = (
         renderPass(anamBlurMat, anamBlurRT);
       }
 
-      // 4) Final composite straight to default framebuffer (canvas)
       compositeMat.uniforms.tColor.value = sourceTex;
       compositeMat.uniforms.uDiveBlur.value = params.diveBlur;
       compositeMat.uniforms.uFlashPeak.value = params.flashPeak;
